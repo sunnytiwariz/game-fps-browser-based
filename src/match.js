@@ -38,7 +38,7 @@ function round(){
    u.inv=[G.round===1||!u.self?ammo(u.self?0:[0,1,0,3,0][i]):null,ammo(4),ammo(5)];u.armor=G.round===1||!u.self?75:0
   }
   for(let w of u.inv)if(w)Object.assign(w,ammo(w.id));
-  Object.assign(u,{alive:true,x,y:0,z,yaw:t?Math.PI:0,pitch:0,hp:100,duck:0,vy:0,vx:0,vz:0,slot:u.inv[0]?0:1,load:0,cool:0,recoil:0,draw:0,walk:0,moving:false,progress:0,flash:0,ai:0,enemy:null,seen:0,wait:0,trail:[],route:0,target:null,burst:0,hide:0,cover:null,last:0,deadTime:0,site:i===1?0:i===2?1:i%2});
+  Object.assign(u,{alive:true,x,y:0,z,yaw:t?Math.PI:0,pitch:0,hp:100,duck:0,vy:0,vx:0,vz:0,grounded:true,land:0,landSpeed:0,gait:0,strafe:0,kickLeft:0,kickDelay:0,kickPitch:0,slot:u.inv[0]?0:1,load:0,cool:0,recoil:0,draw:0,walk:0,moving:false,progress:0,flash:0,ai:0,enemy:null,seen:0,wait:0,trail:[],route:0,target:null,burst:0,hide:0,cover:null,last:0,deadTime:0,site:i===1?0:i===2?1:i%2});
  }
  watch=P;zoom=down=false;lastSlot=P.slot?0:1;hit=hurt=flash=step=sway=0;goalTime=0;sound('start')
 }
@@ -113,7 +113,7 @@ function fire(u){
  if(u.slot!==2)w.rounds--;u.cool=g.delay;u.flash=.065;
  sound(u.slot===2?'knife':w.id===2?'sniper':w.id===4?'pistol':'shot',self?1:clamp(5/(1+dis(watch,u)),.07,.58));
  let spread=g.spread+u.recoil*.004;
- if(self){spread+=(u.moving?.014:0)+(u.y>0?.035:0);if(u.duck>.7)spread*=.62;if(w.id===2&&!zoom)spread+=.053}
+ if(self){spread+=(u.moving?.014:0)+(!u.grounded?.035:0);if(u.duck>.7)spread*=.62;if(w.id===2&&!zoom)spread+=.053}
  else spread+=[.091,.054,.025][settings.difficulty]*(u.team===P.team?1.1:1);
  if(u.slot===2)spread=0;
  for(let k=0;k<(w.id===3?8:1);k++){
@@ -131,7 +131,12 @@ function fire(u){
   if(u.slot!==2&&k===0)G.rays.push({a:[u.x+dx*.6,y-.18,u.z+dz*.6],b:[u.x+dx*best,y+dy*best,u.z+dz*best],life:.065,self})
  }
  u.recoil=min(5,u.recoil+.84);
- if(self){P.pitch=min(1.44,P.pitch+(w.id===2?.036:.0055)*min(2,u.recoil));if(w.id===2)zoom=false}
+ if(self&&u.slot!==2){
+  const punch=min(.082-u.kickLeft,1.46-u.pitch,(w.id===2?.036:.0055)*min(2,u.recoil));
+  u.kickLeft=max(0,u.kickLeft+min(0,u.pitch-u.kickPitch))+punch;
+  u.kickDelay=.115;u.pitch+=punch;u.kickPitch=u.pitch;
+  if(w.id===2)zoom=false
+ }
 }
 function interact(u,drive,dt){
  let b=G.bomb;
@@ -157,15 +162,56 @@ function player(dt){
  u.duck=lerp(u.duck,keys.ControlLeft||keys.KeyC?1:0,min(1,dt*15));
  let a=(keys.KeyD?1:0)-(keys.KeyA?1:0)+(G.jx||0),f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-(G.jy||0),len=max(1,Math.hypot(a,f));
  let s=guns[u.inv[u.slot].id].move*(keys.ShiftLeft||zoom?.53:1)*(1-u.duck*.58)/len;
+ // Recover only the portion of kick the player did not already correct.
+ u.kickLeft=max(0,u.kickLeft+min(0,u.pitch-u.kickPitch));
+ u.kickDelay-=dt;
+ if(u.kickDelay<=0&&u.kickLeft>0){
+  let recover=u.kickLeft*(1-Math.exp(-13*dt));
+  u.pitch=max(-1.46,u.pitch-recover);u.kickLeft-=recover
+ }
+ u.kickPitch=u.pitch;
+ const grounded=u.grounded;
+ if(keys.Space&&grounded){u.vy=6.62;keys.Space=false;u.grounded=false}
+ // Limit horizontal acceleration in air and preserve existing momentum on release.
+ const ca=cos(u.yaw),sa=sin(u.yaw),wishX=(a*ca+f*sa)*s,wishZ=(f*ca-a*sa)*s;
+ if(grounded){
+  const counter=wishX*u.vx+wishZ*u.vz<0;
+  const accel=counter?99:(a||f)?57:66;
+  const dx=wishX-u.vx,dz=wishZ-u.vz,mix=min(1,accel*dt/max(.0001,Math.hypot(dx,dz)));
+  u.vx+=dx*mix;u.vz+=dz*mix
+ }else if(a||f){
+  const length=max(.001,Math.hypot(wishX,wishZ)),ax=wishX/length,az=wishZ/length;
+  const accel=clamp(length-u.vx*ax-u.vz*az,0,7.5*dt);
+  u.vx+=ax*accel;u.vz+=az*accel;
+  const speed=Math.hypot(u.vx,u.vz);
+  if(speed>6.35){u.vx*=6.35/speed;u.vz*=6.35/speed}
+ }
+ let using=interact(u,keys.KeyE,dt);
+ if(using)u.vx=u.vz=0;
+ const oldX=u.x,oldZ=u.z;
+ move(u,u.vx*dt,u.vz*dt);
+ if(u.x===oldX)u.vx=0;
+ if(u.z===oldZ)u.vz=0;
+ // Resolve the vertical step against the floor under the new footprint.
  let floor=0;
  for(let q of solids)if(u.y>=q.h-.01&&u.x>q.l-.33&&u.x<q.r+.33&&u.z>q.f-.33&&u.z<q.b+.33)floor=max(floor,q.h);
- if(keys.Space&&u.y===floor){u.vy=6.62;keys.Space=false}
- u.vy-=19*dt;u.y=max(floor,u.y+u.vy*dt);if(u.y===floor)u.vy=0;
- if(interact(u,keys.KeyE,dt)){u.vx=u.vz=0;return}
- u.vx=lerp(u.vx,(a*cos(u.yaw)+f*sin(u.yaw))*s,min(1,dt*16));u.vz=lerp(u.vz,(f*cos(u.yaw)-a*sin(u.yaw))*s,min(1,dt*16));
- move(u,u.vx*dt,u.vz*dt);
- let dist=Math.hypot(u.vx,u.vz)*dt;u.moving=dist>dt*.6;
- if(u.y===0){sway+=dist*2.32;step+=dist;if(step>2.12){step=0;sound('step',keys.ShiftLeft?.15:.48)}}
+ u.y+=u.vy*dt-9.5*dt*dt;u.vy-=19*dt;
+ u.grounded=u.y<=floor;
+ if(u.grounded){
+  if(!grounded&&u.vy< -2.5){u.landSpeed=clamp(-u.vy*7,0,54);step=0;sound('step',.64)}
+  u.y=floor;u.vy=0
+ }
+ // Critically damped landing movement. Keep the physical aim origin stable.
+ let falloff=Math.exp(-22*dt),impulse=u.landSpeed+22*u.land;
+ u.land=clamp((u.land+impulse*dt)*falloff,0,1);
+ u.landSpeed=(u.landSpeed-22*impulse*dt)*falloff;
+ if(u.land<.0001&&u.landSpeed<=0)u.land=u.landSpeed=0;
+ const speed=Math.hypot(u.vx,u.vz),dist=speed*dt,blend=1-Math.exp(-16*dt);
+ u.gait=lerp(u.gait,u.grounded?min(1,speed/5):0,blend);
+ u.strafe=lerp(u.strafe,clamp((u.vx*ca-u.vz*sa)/5,-1,1),blend);
+ u.moving=speed>.6;
+ if(u.grounded){sway+=dist*2.36;step+=dist;if(step>1.9){step-=1.9;sound('step',keys.ShiftLeft||u.duck>.7?.1:.44)}}
+ if(using)return;
  if(down||keys.KeyF)fire(u)
 }
 function findCover(u,v){
@@ -179,6 +225,20 @@ function findCover(u,v){
   }
  }
  return candidate
+}
+// Skip corners only when the full width of the player fits.
+function canRunStraight(u,node){
+ const ix=1/(node.x-u.x||1e-8),iz=1/(node.z-u.z||1e-8);
+ for(let q of solids){
+  const a=(q.l-u.x-.38)*ix,b=(q.r-u.x+.38)*ix,c=(q.f-u.z-.38)*iz,e=(q.b-u.z+.38)*iz;
+  if(max(0,min(a,b),min(c,e))<=min(1,max(a,b),max(c,e)))return false
+ }
+ return true
+}
+function face(u,yaw,dt,rate){
+ const delta=clampAngle(yaw-u.yaw);
+ u.yaw+=clamp(delta*(1-Math.exp(-14*dt)),-rate*dt,rate*dt);
+ return abs(delta)
 }
 function bot(u,dt){
  let b=G.bomb,t=u.team,level=settings.difficulty;u.ai-=dt;u.route-=dt;u.last-=dt;u.wait-=dt;u.hide-=dt;
@@ -205,11 +265,13 @@ function bot(u,dt){
   dest=u.cover;u.duck=dis(u,dest)<.7?.88:0
  }else if(v){
   u.duck=lerp(u.duck,u.burst>18?.8:0,dt*8);
-  let d=dis(u,v);u.yaw=Math.atan2(v.x-u.x,v.z-u.z);u.pitch=Math.atan2(eyep(v)-.32-eyep(u),d);
-  if(u.wait<=0&&u.cool<=0&&clearSight(u,v)){
+  let d=dis(u,v),offset=face(u,Math.atan2(v.x-u.x,v.z-u.z),dt,5.7+1.5*level);
+  u.pitch=lerp(u.pitch,Math.atan2(eyep(v)-.32-eyep(u),d),1-Math.exp(-18*dt));
+  if(offset<.11&&u.wait<=0&&u.cool<=0&&clearSight(u,v)){
    fire(u);u.burst+=6;if(u.burst>=36){u.burst=0;u.wait=rand(.22,.53)}
   }
-  let side=sin(G.elapsed*2.4+u.id)*1.28;
+  let side=sin(G.elapsed*2.4+u.id)*1.28*(1-u.duck*.85);
+  if(d>9&&u.inv[u.slot].id===3)move(u,sin(u.yaw)*dt*2.4,cos(u.yaw)*dt*2.4);
   move(u,cos(u.yaw)*dt*side,-sin(u.yaw)*dt*side);u.walk+=dt*4;return
  }
  if(dest){ /* continue moving to cover */ }
@@ -222,14 +284,16 @@ function bot(u,dt){
  else if(G.elapsed<9&&settings.mode===0)dest=sites[u.index?u.site:1-G.attack];
  else dest=G.units.filter(w=>w.team!==t&&w.alive).sort((a,b)=>dis(u,a)-dis(u,b))[0];
  if(u.hide<=0)u.duck=max(0,u.duck-dt*5);
- if(!dest||dis(u,dest)<.6){u.yaw=(t?Math.PI:0)+sin(G.elapsed*1.58+u.id)*1.25;return}
- if(u.route<=0||!u.trail.length){u.route=rand(.61,.94);u.trail=path(u,dest)}
+ if(!dest||dis(u,dest)<.6){face(u,(t?Math.PI:0)+sin(G.elapsed*1.14+u.id)*1.18,dt,3.8);return}
+ if(u.route<=0||!u.trail.length){u.route=rand(.61,.94);u.trail=path(u,dest);
+  for(let j=min(u.trail.length-1,8);j>0;j--)if(canRunStraight(u,u.trail[j])){u.trail.splice(0,j);break}
+ }
  while(u.trail.length&&dis(u,u.trail[0])<.39)u.trail.shift();
  let next=u.trail[0]||dest;let a=Math.atan2(next.x-u.x,next.z-u.z);
- u.yaw+=clampAngle(a-u.yaw)*min(1,dt*11);u.pitch=0;
+ face(u,a,dt,6.2);u.pitch*=Math.exp(-12*dt);
  let speed=dt*(t?3.17:3.08),ox=u.x,oz=u.z;move(u,sin(a)*speed,cos(a)*speed);
  if(u.x===ox&&u.z===oz){u.route=0;let center={x:Math.floor(u.x)+.5,z:Math.floor(u.z)+.5};move(u,(center.x-u.x)*dt*6,(center.z-u.z)*dt*6)}
- u.walk+=dt*8
+ u.walk+=Math.hypot(u.x-ox,u.z-oz)*2.65
 }
 function simulate(dt){
  G.clock+=dt;hit-=dt;hurt-=dt;goalTime-=dt;

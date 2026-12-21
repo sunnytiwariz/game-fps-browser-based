@@ -83,37 +83,74 @@ function setupGL(){
  uploadTexture(atlas,0);uploadTexture(sunMap,1);
  gl.uniform1i(program.tex,0);gl.uniform1i(program.shade,1);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(.34,.69,.81,1)
 }
+// Reuse interleaved vertex storage across frames. Grow only when a scene exceeds capacity.
+const rings = [];
+function ringTable(n){
+ if(rings[n])return rings[n];
+ let table=new Float64Array(n*3);
+ for(let j=0;j<n;j++){let t=TAU*(j+1)/n;table[j*3]=cos(t);table[j*3+1]=sin(t);table[j*3+2]=.84+.24*cos(t-1)}
+ return rings[n]=table
+}
 class Batch{
- constructor(){this.buf=gl&&gl.createBuffer();this.data=[];this.trans=null}
+ constructor(){this.buf=gl&&gl.createBuffer();this.data=new Float32Array(32768);this.used=0;this.capacity=0;this.trans=null;this.coords=Array.from({length:8},()=>[0.,0.,0.])}
  locate(x=0,y=0,z=0,ang=0){this.trans=[x,y,z,cos(ang),sin(ang)]}
  point(p){let a=this.trans;if(!a)return p;return [a[0]+p[0]*a[3]+p[2]*a[4],a[1]+p[1],a[2]+p[2]*a[3]-p[0]*a[4]]}
  tri(a,b,c,col,brightness=1){this.quad(a,b,c,null,col,0,brightness)}
  quad(a,b,c,d,col,t=0,k=1,bottom=1){
   let r=((col>>16)&255)*k/255,g=((col>>8)&255)*k/255,bl=(col&255)*k/255,u=(t%4+.008)/4,v=((t>>2)+.008)/4;
-  let put=(p,i,j)=>{let x=p[0],y=p[1],z=p[2],a=this.trans,l=j?bottom:1;if(a){x=a[0]+p[0]*a[3]+p[2]*a[4];y+=a[1];z=a[2]+p[2]*a[3]-p[0]*a[4]}this.data.push(x,y,z,r*l,g*l,bl*l,u+i*.246,v+j*.246)};
-  put(a,0,0);put(b,1,0);put(c,1,1);if(d){put(a,0,0);put(c,1,1);put(d,0,1)}
+  if(this.used+48>this.data.length){
+   let grown=new Float32Array(this.data.length*2);grown.set(this.data);this.data=grown
+  }
+  this.vertex(a,r,g,bl,u,v);
+  this.vertex(b,r,g,bl,u+.246,v);
+  this.vertex(c,r*bottom,g*bottom,bl*bottom,u+.246,v+.246);
+  if(d){
+   let n=this.used,arr=this.data;
+   // Reuse already transformed corners of the first triangle.
+   for(let j=0;j<8;j++){arr[n+j]=arr[n-24+j];arr[n+8+j]=arr[n-8+j]}
+   this.used=n+16;
+   this.vertex(d,r*bottom,g*bottom,bl*bottom,u,v+.246)
+  }
+ }
+ vertex(p,r,g,b,u,v){
+  let tr=this.trans,arr=this.data,i=this.used;
+  if(tr){
+   arr[i]=tr[0]+p[0]*tr[3]+p[2]*tr[4];arr[i+1]=p[1]+tr[1];arr[i+2]=tr[2]+p[2]*tr[3]-p[0]*tr[4]
+  }else{arr[i]=p[0];arr[i+1]=p[1];arr[i+2]=p[2]}
+  arr[i+3]=r;arr[i+4]=g;arr[i+5]=b;arr[i+6]=u;arr[i+7]=v;this.used=i+8
  }
  // Boxes are centered on all three axes.
  box(x,y,z,w,h,d,col,t=0,shade=1){
-  const offset=this.data.length;
+  const offset=this.used;
   let l=x-w/2,r=x+w/2,b=y-h/2,a=y+h/2,f=z-d/2,e=z+d/2,ao=h>1.5?.78:.94;
-  let A=[l,a,f],B=[r,a,f],C=[r,a,e],D=[l,a,e],E=[l,b,f],F=[r,b,f],G=[r,b,e],I=[l,b,e];
+  let [A,B,C,D,E,F,G,I]=this.coords;
+  A[0]=D[0]=E[0]=I[0]=l;B[0]=C[0]=F[0]=G[0]=r;
+  A[1]=B[1]=C[1]=D[1]=a;E[1]=F[1]=G[1]=I[1]=b;
+  A[2]=B[2]=E[2]=F[2]=f;C[2]=D[2]=G[2]=I[2]=e;
   this.quad(A,B,F,E,col,t,.96*shade,ao);this.quad(C,D,I,G,col,t,.73*shade,ao);
   this.quad(D,A,E,I,col,t,1.09*shade,ao);this.quad(B,C,G,F,col,t,.65*shade,ao);
   this.quad(D,C,B,A,col,t,1.16*shade);if(b>.003)this.quad(E,F,G,I,col,t,.54*shade);
-  if(!gl&&this===stationary){if(!this.closed)this.closed=[];for(let k=offset;k<this.data.length;k+=24)this.closed[k/24]=true}
+  if(!gl&&this===stationary){if(!this.closed)this.closed=[];for(let k=offset;k<this.used;k+=24)this.closed[k/24]=true}
  }
  rod(a,b,r,col,n=6,endR=r){
-  const unit=(v)=>{let s=Math.hypot(...v)||1;return v.map(i=>i/s)},cross=(u,v)=>[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
-  let axis=unit(b.map((p,i)=>p-a[i])),u=unit(cross(axis,abs(axis[0])<.8?[1,0,0]:[0,1,0])),v=cross(axis,u);
-  let ring=(p,t,s)=>p.map((x,i)=>x+(u[i]*cos(t)+v[i]*sin(t))*s);
-  let l=ring(a,0,r),m=ring(b,0,endR);
-  for(let j=1;j<=n;j++){
-   let t=TAU*j/n,h=ring(a,t,r),k=ring(b,t,endR),s=.84+.24*cos(t-1);
-   this.quad(l,h,k,m,col,0,s);this.tri(l,h,a,col,.72);this.tri(k,m,b,col,1.08);l=h;m=k
+  let x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],inv=1/(Math.sqrt(x*x+y*y+z*z)||1);
+  x*=inv;y*=inv;z*=inv;
+  let ux=0,uy=0,uz=0;
+  if(abs(x)<.8){uy=z;uz=-y}else{ux=-z;uz=x}
+  inv=1/(Math.sqrt(ux*ux+uy*uy+uz*uz)||1);ux*=inv;uy*=inv;uz*=inv;
+  let vx=y*uz-z*uy,vy=z*ux-x*uz,vz=x*uy-y*ux;
+  let table=ringTable(n),[l,m,h,k]=this.coords;
+  l[0]=a[0]+ux*r;l[1]=a[1]+uy*r;l[2]=a[2]+uz*r;
+  m[0]=b[0]+ux*endR;m[1]=b[1]+uy*endR;m[2]=b[2]+uz*endR;
+  for(let j=0;j<n*3;j+=3){
+   let c=table[j],s=table[j+1],dx=ux*c+vx*s,dy=uy*c+vy*s,dz=uz*c+vz*s;
+   h[0]=a[0]+dx*r;h[1]=a[1]+dy*r;h[2]=a[2]+dz*r;
+   k[0]=b[0]+dx*endR;k[1]=b[1]+dy*endR;k[2]=b[2]+dz*endR;
+   this.quad(l,h,k,m,col,0,table[j+2]);this.tri(l,h,a,col,.72);this.tri(k,m,b,col,1.08);
+   let swap=l;l=h;h=swap;swap=m;m=k;k=swap
   }
  }
- freeze(){this.data=new Float32Array(this.data);
+ freeze(){this.data=this.data.slice(0,this.used);
  if(!gl){
   this.chunks=[];const d=this.data;
   for(let a=0;a<d.length;){
@@ -128,14 +165,19 @@ class Batch{
  }
  if(gl){gl.bindBuffer(gl.ARRAY_BUFFER,this.buf);gl.bufferData(gl.ARRAY_BUFFER,this.data,gl.STATIC_DRAW)}this.fixed=true}
  render(local=false){
-  if(!this.data.length)return;
-  if(!gl){software(this.data,local);return}
-  gl.bindBuffer(gl.ARRAY_BUFFER,this.buf);if(!this.fixed)gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(this.data),gl.DYNAMIC_DRAW);
+  if(!this.used)return;
+  if(!gl){software(this.data,local,this.used);return}
+  gl.bindBuffer(gl.ARRAY_BUFFER,this.buf);if(!this.fixed){
+   if(this.capacity<this.data.byteLength){
+    this.capacity=this.data.byteLength;gl.bufferData(gl.ARRAY_BUFFER,this.capacity,gl.DYNAMIC_DRAW)
+   }
+   gl.bufferSubData(gl.ARRAY_BUFFER,0,this.data.subarray(0,this.used))
+  }
   for(let i=0;i<3;i++){let j=program.attrs[i];gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,i===2?2:3,gl.FLOAT,false,32,i*12)}
   if(local){
    gl.clear(gl.DEPTH_BUFFER_BIT);gl.uniformMatrix3fv(program.view,false,[1,0,0,0,1,0,0,0,1]);gl.uniform3f(program.cam,0,0,0);gl.uniform2f(program.scale,1.5*H/W,1.5);gl.uniform1f(program.outdoor,0)
   }
-  gl.drawArrays(gl.TRIANGLES,0,this.data.length/8)
+  gl.drawArrays(gl.TRIANGLES,0,this.used/8)
  }
 }
 function beginView(cam,fov){
@@ -144,15 +186,14 @@ function beginView(cam,fov){
  if(gl){
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix3fv(program.view,false,[ca,-sa*sp,sa*cp,0,cp,sp,-sa,-ca*sp,ca*cp]);
   gl.uniform3fv(program.cam,eye);gl.uniform2f(program.scale,2*focal/W,2*focal/H);gl.uniform1f(program.outdoor,1)
- }else{
-  depth.fill(0);new Uint32Array(pixels.data.buffer).fill(0xffd0ab62)
  }
- actor.data.length=hand.data.length=0;actor.trans=hand.trans=null;
+ actor.used=hand.used=0;actor.trans=hand.trans=null;
  if(gl){stationary.render();return}
  let view=[...eye,...axisZ,focal];
  if(cachedView&&view.every((v,i)=>v===cachedView[i])){
   pixels.data.set(storedPixels);depth.set(storedDepth);return
  }
+ depth.fill(0);new Uint32Array(pixels.data.buffer).fill(0xffd0ab62);
  stationary.render();cachedView=view;
  if(!storedPixels||storedPixels.length!==pixels.data.length){storedPixels=pixels.data.slice();storedDepth=depth.slice()}
  else{storedPixels.set(pixels.data);storedDepth.set(depth)}
@@ -164,14 +205,15 @@ function project(x,y,z){
 function endView(){actor.render();hand.render(true);if(!gl)soft.putImageData(pixels,0,0)}
 
 // Depth-buffered fallback for browsers that disable WebGL.
-function software(data,local){
+const clipScratch=Array.from({length:5},()=>new Float64Array(7)),clipOutput=[];
+function software(data,local,count){
  const sw=pixels.width,sh=pixels.height,buf=pixels.data,f=local?sh*.75:focal*sh/H;
  if(local) depth.fill(0);
- let tmp=[new Float64Array(7),new Float64Array(7),new Float64Array(7)],near=.044;
+ let tmp=clipScratch,near=.044;
  let hAngle=sw*.5/f,vAngle=sh*.5/f;
  let chunkEnd=0;
  
- for(let i=0;i<data.length;i+=24){
+ for(let i=0;i<count;i+=24){
   if(data===stationary.data&&i>=chunkEnd){
    let box=stationary.chunks[i/24];chunkEnd=box.next;
    let x=box.x-eye[0],y=box.y-eye[1],z=box.z-eye[2],d=x*axisZ[0]+y*axisZ[1]+z*axisZ[2];
@@ -189,15 +231,15 @@ function software(data,local){
    p[3]=data[j+6]*1024;p[4]=data[j+7]*1024;p[5]=data[j];p[6]=data[j+2]
   }
   if(behind===3||mask)continue;
-  let pts=tmp;
+  let pts=tmp,num=3;
   if(behind){
-   pts=[];let a=tmp[2];for(let b of tmp){
-    if((a[2]<near)!=(b[2]<near)){let t=(near-a[2])/(b[2]-a[2]);pts.push(a.map((v,j)=>lerp(v,b[j],t)))}
-    if(b[2]>=near)pts.push(b);a=b
+   pts=clipOutput;let a=tmp[2],cl=3;num=0;for(let t=0;t<3;t++){let b=tmp[t];
+    if((a[2]<near)!=(b[2]<near)){let t=(near-a[2])/(b[2]-a[2]);let q=tmp[cl++];for(let j=0;j<7;j++)q[j]=lerp(a[j],b[j],t);pts[num++]=q}
+    if(b[2]>=near)pts[num++]=b;a=b
    }
   }
-  for(let p of pts){let iz=1/p[2];p[0]=p[0]*f*iz+sw/2;p[1]=sh/2-p[1]*f*iz;p[2]=iz;for(let j=3;j<7;j++)p[j]*=iz}
-  for(let k=2;k<pts.length;k++){
+  for(let q=0;q<num;q++){let p=pts[q],iz=1/p[2];p[0]=p[0]*f*iz+sw/2;p[1]=sh/2-p[1]*f*iz;p[2]=iz;for(let j=3;j<7;j++)p[j]*=iz}
+  for(let k=2;k<num;k++){
    let a=pts[0],b=pts[k-1],c=pts[k],x0=max(0,Math.ceil(min(a[0],b[0],c[0]))),x1=min(sw-1,Math.floor(max(a[0],b[0],c[0]))),y0=max(0,Math.ceil(min(a[1],b[1],c[1]))),y1=min(sh-1,Math.floor(max(a[1],b[1],c[1])));
    if(x0>x1||y0>y1)continue;
    let ar=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);if(abs(ar)<.001||(ar<0&&data===stationary.data&&stationary.closed[i/24]))continue;

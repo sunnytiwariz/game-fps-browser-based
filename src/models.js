@@ -1,3 +1,23 @@
+// Motion is measured in seconds and metres to stay consistent across frame rates.
+function poseFor(u) {
+ let pose=u.pose;
+ if(!pose||pose.round!==G.round||G.clock-pose.t>.35||pose.t>G.clock){
+  pose=u.pose={round:G.round,t:G.clock,x:u.x,z:u.z,angle:u.yaw,pitch:u.pitch,gait:0,stride:0,ax:0,ay:0,cant:0};
+ }
+ const dt=G.clock-pose.t;
+ if(dt>0){
+  let dx=u.x-pose.x,dz=u.z-pose.z,ds=Math.hypot(dx,dz);
+  let lateral=dx*cos(u.yaw)-dz*sin(u.yaw);
+  const damping=Math.exp(-dt*13);
+  pose.ax=clamp(pose.ax*damping-clampAngle(u.yaw-pose.angle)*.066,-.022,.022);
+  pose.ay=clamp(pose.ay*damping-(u.pitch-pose.pitch)*.077,-.017,.017);
+  pose.gait=lerp(pose.gait,min(1,ds/dt*.35),1-damping);
+  pose.stride+=min(.72,ds)*3.4;
+  pose.cant=lerp(pose.cant,clamp(lateral/dt*.32,-1,1),1-damping);
+  pose.t=G.clock;pose.x=u.x;pose.z=u.z;pose.angle=u.yaw;pose.pitch=u.pitch
+ }
+ return pose
+}
 function drawUnit(u){
  if(u===watch||!u.alive)return;
  if(dis(watch,u)>3&&!clearSight(watch,u)&&ray(watch.x,eyep(watch),watch.z,u.x-watch.x,.18,u.z-watch.z,1)<.96)return;
@@ -6,16 +26,21 @@ function drawUnit(u){
  let m=actor,b=(...a)=>m.box(...a),r=(a,z,w,col,n,t)=>m.rod(a,z,w,col,!gl||settings.quality===0?4:n,t);
  m.locate(u.x,u.y,u.z,u.yaw);
  let dark=0x1b2229,vest=0x313c42,cloth=u.team?0xb5462c:0x22649b,trim=u.team?0xffad46:0x7be3ff;
- let d=u.duck*.51;
+ let pose=poseFor(u),phase=pose.stride,run=pose.gait;
+ let d=u.duck*.51+.037*run*cos(2*phase);
+ let lean=pose.cant*.052, fireKick=clamp(u.flash/.065,0,1);
  b(0,.02,0,.76,.018,.58,0x766857);
  for(let s of [-1,1]){
-  let k=s*sin(u.walk)*.2;
-  r([s*.142,.88-d,0],[s*.18,.47,k+.06],.143,vest,5,.126);
-  r([s*.18,.49,k+.06],[s*.18,.16,k],.12,dark,5,.094);
-  b(s*.18,.11,k+.05,.225,.215,.35,dark);
-  b(s*.19,.46,k+.15,.19,.16,.07,0x5b574a)
+  let k=s*sin(phase)*run*.265;
+  let lift=max(0,s*cos(phase))*.144*run;
+  let knee=.46-d*.30+.39*lift,reach=.056+k*.48+.17*u.duck+.3*lift;
+  let foot=s*.166+k*pose.cant*.42;
+  r([s*.142,.88-d,0],[s*.163,knee,reach],.143,vest,5,.126);
+  r([s*.163,knee+.02,reach],[foot,.16+lift,k],.12,dark,5,.094);
+  b(foot,.11+lift,k+.05,.225,.215,.35,dark);
+  b(s*.17,knee,reach+.09,.19,.16,.07,0x5b574a)
  }
- m.locate(u.x,u.y-d,u.z,u.yaw);
+ m.locate(u.x+cos(u.yaw)*lean,u.y-d,u.z-sin(u.yaw)*lean,u.yaw);
  b(0,.88,0,.51,.23,.35,dark);b(0,1.16,0,.55,.56,.39,cloth);
  b(0,1.16,-.19,.48,.49,.17,vest);b(0,1.14,.18,.49,.44,.14,vest);b(0,1.29,-.28,.38,.08,.025,trim);
  for(let j=-1;j<=1;j++)b(j*.15,1.06,.28,.126,.21,.095,0x494942);
@@ -27,6 +52,8 @@ function drawUnit(u){
   r([s*.37,1.09,.25],[-.12,1.27,z],.099,vest,6,.083);
   b(s*.358,1.27,.066,.145,.12,.16,trim)
  }
+ let drop=u.load>0?sin(Math.PI*u.load/u.total):0;
+ m.locate(u.x+cos(u.yaw)*lean-fireKick*.065*sin(u.yaw),u.y-d+.021*fireKick-.13*drop,u.z-sin(u.yaw)*lean-fireKick*.065*cos(u.yaw),u.yaw-.22*drop);
  b(-.137,1.34,.51,.126,.15,.74,dark);b(-.137,1.23,.43,.114,.23,.154,dark);
  r([-.137,1.368,.85],[-.137,1.368,1.09],.044,dark);
  if(u.flash>0)r([-.14,1.37,1.09],[-.14,1.37,1.47],.165,0xffcf56,6,.012);
@@ -38,22 +65,34 @@ function drawHands(){
  let progress=u.load>0?1-u.load/u.total:0;
  let pull=clamp((progress-.12)*3.8,0,1)*clamp((.8-progress)*3.9,0,1);
  let reach=clamp(progress*6,0,1)*clamp((.98-progress)*5,0,1);
- let kick=max(0,u.flash/.065),drop=max(0,u.draw)*1.45-load*.087+(u.progress>0?.45:0);
+ const pose=poseFor(u),gait=u.gait??pose.gait,side=u.strafe??pose.cant;
+ const land=u.land||0,phase=u===P?sway*1.36:pose.stride;
+ let kick=clamp(u.flash/.065,0,1),draw=clamp(u.draw/.2,0,1);
+ let action=draw*draw*(3-2*draw),shove=kick*kick;
+ let drop=action*.32-load*.078+(u.progress>0?.45:0);
  let s=id===4?.88:1,l=id===2?1.16:id===1?.78:1;
- let x=.225+sin(sway)*.011,y=-.202+sin(sway*2)*.006+kick*.022-drop+sin(G.clock*2.3)*.003;
- m.locate(x-load*.035,y,.235-kick*.048+load*.135,-.157-load*.36);
- let b=(x,y,z,w,h,d,col,t=0)=>m.box(x*s,y*s,z*l,w*s,h*s,d*l,col,t),r=(a,c,w,col,n=8,v=w)=>m.rod(a.map((x,i)=>x*(i===2?l:s)),c.map((x,i)=>x*(i===2?l:s)),w*s,col,n,v*s);
+ let bob=sin(phase)*gait,heave=cos(phase*2)*gait;
+ let x=.225+bob*.009+pose.ax-side*.009+action*.09;
+ let y=-.205-heave*.006+kick*.014-drop+sin(G.clock*2.3)*.002+pose.ay;
+ y-=land*.034+clamp(u.vy||0,-7,7)*.002;
+ let aim=-.157-load*.36+pose.ax*.78-side*.019+action*.22;
+ m.locate(x-load*.035,y,.235-shove*.053+load*.135+action*.055,aim);
+ let b=(x,y,z,w,h,d,col,t=0)=>m.box(x*s,y*s,z*l,w*s,h*s,d*l,col,t),r=(a,c,w,col,n=8,v=w)=>m.rod(a.map((x,i)=>x*(i===2?l:s)),c.map((x,i)=>x*(i===2?l:s)),w*s,col,(!gl||settings.quality===0)?min(n,5):n,v*s);
  const black=0x171c22,metal=0x36404a,rail=0x242a30,lit=0x56606a,glove=0x292e33,amber=0xffb325,cloth=0x364657,body=id===3?0x946540:id===2?0x808065:id===1?0x526577:metal;
  r([.09,-.27,-.09],[.02,-.123,.176],.089,cloth,8,.063);
  r([.016,-.118,.14],[0,-.055,.205],.075,glove,7,.061);
  if(id===5){
-  m.locate(.21-kick*.19,-.196+kick*.09,.33+kick*.18,.32-kick*.8);
+  let slash=sin(Math.PI*clamp((.4-u.cool)/.29,0,1));
+  m.locate(x-.013-slash*.175,y+.01+slash*.065,.33+slash*.18,.32-slash*.91);
   r([.1,-.12,-.17],[0,.003,.02],.071,glove);
   b(0,.02,.019,.18,.026,.044,lit);
   m.quad([-.038,.023,.04],[.041,.023,.04],[.017,.168,.35],[-.037,.095,.29],0xc6d1d5);
   m.tri([-.038,.023,.04],[-.037,.095,.29],[.017,.168,.35],0x5f707e);return
  }
  if(id===4){
+  r([-.195,-.266,-.03],[-.055,-.137-.18*pull,.219],.076,cloth,7,.047);
+  r([-.065,-.142-.18*pull,.20],[-.035,-.077-.18*pull,.263],.047,glove,6);
+  b(0,-.168-.18*pull,.21,.079,.103,.101,rail);
   b(0,-.103,.21,.084,.194,.122,black);b(0,0,.292-kick*.062,.093,.088,.338,metal);
   b(0,.036,.292-kick*.062,.083,.03,.336,lit);b(0,-.055,.347,.079,.036,.217,rail);
   for(let i=0;i<5;i++)b(0,.002,.145+.013*i,.098,.062,.006,black);
@@ -72,7 +111,8 @@ function drawHands(){
   b(0,-.215-.29*pull,.295,.093,.02,.131,rail);
   b(0,-.005,.559,.092,.105,.25,body);
   b(0,.052,.54,.077,.024,.24,black);
-  for(let i=0;i<18;i++)b(0,.073,.118+.031*i,.094,.014,.018,lit);
+  let stride=(!gl||settings.quality===0)?2:1;
+  for(let i=0;i<18;i+=stride)b(0,.073,.118+.031*i,.094,.014,.018*stride,lit);
   for(let i=0;i<6;i++){
    b(-.049,.015,.467+.035*i,.009,.022,.02,black);
    b(-.045,-.03,.462+.035*i,.019,.016,.018,metal)
@@ -80,7 +120,7 @@ function drawHands(){
   r([0,.008,.641],[0,.008,.85],.029,black);
   r([0,.008,.802],[0,.008,.876],.038,metal);
   for(let i=0;i<3;i++)r([0,.008,.81+i*.022],[0,.008,.818+i*.022],.039,black);
-  b(-.061,.004,.274,.009,.054,.148,black);b(-.067,.006,.28,.008,.032,.116,lit);b(-.073,.005,.229,.027,.027,.058,rail);
+  b(-.061,.004,.274,.009,.054,.148,black);b(-.067,.006,.28,.008,.032,.116,lit);b(-.073,.005,.229-.057*shove,.027,.027,.058,rail);
   for(let i=0;i<2;i++)b(-.062,.008,.134+i*.023,.006,.065,.011,amber);
   for(let j=0;j<4;j++)r([-.072,wristY+.026,wristZ+.009+j*.032],[-.046,wristY+.092,wristZ+.009+j*.032],.018,glove,6);
   b(0,.059,.67,.043,.111,.036,black);b(0,.12,.67,.011,.032,.018,amber);
@@ -98,13 +138,29 @@ function drawHands(){
    for(let i of [-1,1])b(i*.022,.085,.174,.01,.008,.005,amber)
   }
  }
- if(kick>0){
+ if(gl&&settings.quality>0&&kick>0){
+  let e=(1-kick);
+  r([.058+.137*e,.028+.115*e,.27],[.085+.137*e,.037+.152*e,.28],.009,0xdab36b,5)
+ }
+ if(kick>.38){
   let z=id===4?.465:.88;
-  for(let i=0;i<8;i++){
-   let a=i*TAU/8;
-   r([0,.01,z],[cos(a)*.135,sin(a)*.14,z+.16],.041,i%2?0xffae22:0xffdb73,4,.001)
+  let count=gl?6:3;
+  for(let i=0;i<count;i++){
+   let a=i*TAU/count+u.inv[u.slot].rounds;
+   r([0,.01,z],[cos(a)*.105*kick,sin(a)*.116*kick,z+.16],.041,i%2?0xffae22:0xffdb73,3,.001)
   }
-  r([0,.01,z],[0,.01,z+.3],.076,0xfff9c1,7,.005)
+  r([0,.01,z],[0,.01,z+.27*kick],.06,0xfff9c1,5,.005)
+ }
+ // Pitch around the wrist and tip the receiver inward to expose the magazine.
+ const roll=.041*side-.023*bob-.51*load+.35*action+pose.ax*1.8;
+ const tilt=.041*shove-.28*action-.025*land+.013*heave;
+ if(abs(roll)+abs(tilt)>.002){
+  const c=cos(roll),a=sin(roll),t=cos(tilt),f=sin(tilt),v=m.data;
+  for(let j=0;j<v.length;j+=8){
+   let dx=v[j]-x,dy=v[j+1]-y,dz=v[j+2]-.32;
+   let h=dy*t+dz*f;
+   v[j]=x+c*dx-a*h;v[j+1]=y+a*dx+c*h;v[j+2]=.32+dz*t-dy*f
+  }
  }
 }
 function renderMatch(){
