@@ -1,0 +1,120 @@
+function drawUnit(u){
+ if(u===watch||!u.alive)return;
+ if(dis(watch,u)>3&&!clearSight(watch,u)&&ray(watch.x,eyep(watch),watch.z,u.x-watch.x,.18,u.z-watch.z,1)<.96)return;
+ let p=project(u.x,1,u.z);
+ if(!p||(p[2]>2&&(p[0]<-W*.22||p[0]>W*1.22)))return;
+ let m=actor,b=(...a)=>m.box(...a),r=(a,z,w,col,n,t)=>m.rod(a,z,w,col,!gl||settings.quality===0?4:n,t);
+ m.locate(u.x,u.y,u.z,u.yaw);
+ let dark=0x1b2229,vest=0x313c42,cloth=u.team?0xb5462c:0x22649b,trim=u.team?0xffad46:0x7be3ff;
+ let d=u.duck*.51;
+ b(0,.02,0,.76,.018,.58,0x766857);
+ for(let s of [-1,1]){
+  let k=s*sin(u.walk)*.2;
+  r([s*.142,.88-d,0],[s*.18,.47,k+.06],.143,vest,5,.126);
+  r([s*.18,.49,k+.06],[s*.18,.16,k],.12,dark,5,.094);
+  b(s*.18,.11,k+.05,.225,.215,.35,dark);
+  b(s*.19,.46,k+.15,.19,.16,.07,0x5b574a)
+ }
+ m.locate(u.x,u.y-d,u.z,u.yaw);
+ b(0,.88,0,.51,.23,.35,dark);b(0,1.16,0,.55,.56,.39,cloth);
+ b(0,1.16,-.19,.48,.49,.17,vest);b(0,1.14,.18,.49,.44,.14,vest);b(0,1.29,-.28,.38,.08,.025,trim);
+ for(let j=-1;j<=1;j++)b(j*.15,1.06,.28,.126,.21,.095,0x494942);
+ r([0,1.43,0],[0,1.73,.025],.182,dark,8,.16);
+ r([0,1.64,0],[0,1.8,0],.221,cloth,8,.182);b(0,1.62,.17,.297,.094,.075,trim);
+ for(let s of [-1,1]){
+  let z=s<0?.36:.58;
+  r([s*.29,1.34,0],[s*.37,1.09,.25],.139,cloth,6,.119);
+  r([s*.37,1.09,.25],[-.12,1.27,z],.099,vest,6,.083);
+  b(s*.358,1.27,.066,.145,.12,.16,trim)
+ }
+ b(-.137,1.34,.51,.126,.15,.74,dark);b(-.137,1.23,.43,.114,.23,.154,dark);
+ r([-.137,1.368,.85],[-.137,1.368,1.09],.044,dark);
+ if(u.flash>0)r([-.14,1.37,1.09],[-.14,1.37,1.47],.165,0xffcf56,6,.012);
+ m.trans=null
+}
+function drawHands(){
+ let u=watch;if(!u.alive||zoom)return;
+ let id=u.inv[u.slot].id,m=hand;let load=u.load>0?sin(Math.PI*u.load/u.total):0;
+ let progress=u.load>0?1-u.load/u.total:0;
+ let pull=clamp((progress-.12)*3.8,0,1)*clamp((.8-progress)*3.9,0,1);
+ let reach=clamp(progress*6,0,1)*clamp((.98-progress)*5,0,1);
+ let kick=max(0,u.flash/.065),drop=max(0,u.draw)*1.45-load*.087+(u.progress>0?.45:0);
+ let s=id===4?.88:1,l=id===2?1.16:id===1?.78:1;
+ let x=.225+sin(sway)*.011,y=-.202+sin(sway*2)*.006+kick*.022-drop+sin(G.clock*2.3)*.003;
+ m.locate(x-load*.035,y,.235-kick*.048+load*.135,-.157-load*.36);
+ let b=(x,y,z,w,h,d,col,t=0)=>m.box(x*s,y*s,z*l,w*s,h*s,d*l,col,t),r=(a,c,w,col,n=8,v=w)=>m.rod(a.map((x,i)=>x*(i===2?l:s)),c.map((x,i)=>x*(i===2?l:s)),w*s,col,n,v*s);
+ const black=0x171c22,metal=0x36404a,rail=0x242a30,lit=0x56606a,glove=0x292e33,amber=0xffb325,cloth=0x364657,body=id===3?0x946540:id===2?0x808065:id===1?0x526577:metal;
+ r([.09,-.27,-.09],[.02,-.123,.176],.089,cloth,8,.063);
+ r([.016,-.118,.14],[0,-.055,.205],.075,glove,7,.061);
+ if(id===5){
+  m.locate(.21-kick*.19,-.196+kick*.09,.33+kick*.18,.32-kick*.8);
+  r([.1,-.12,-.17],[0,.003,.02],.071,glove);
+  b(0,.02,.019,.18,.026,.044,lit);
+  m.quad([-.038,.023,.04],[.041,.023,.04],[.017,.168,.35],[-.037,.095,.29],0xc6d1d5);
+  m.tri([-.038,.023,.04],[-.037,.095,.29],[.017,.168,.35],0x5f707e);return
+ }
+ if(id===4){
+  b(0,-.103,.21,.084,.194,.122,black);b(0,0,.292-kick*.062,.093,.088,.338,metal);
+  b(0,.036,.292-kick*.062,.083,.03,.336,lit);b(0,-.055,.347,.079,.036,.217,rail);
+  for(let i=0;i<5;i++)b(0,.002,.145+.013*i,.098,.062,.006,black);
+  for(let i of [-1,1]){b(i*.029,.056,.157,.023,.032,.033,black);b(i*.029,.058,.138,.008,.009,.004,amber)}
+  b(0,.059,.434,.012,.027,.026,black);b(0,.064,.418,.009,.009,.006,amber)
+ }else{
+  let wristY=-.09-.07*reach-.29*pull,wristZ=.495-.21*reach;
+  r([-.245,-.24,-.01],[-.065,wristY,wristZ],.081,cloth,8,.054);
+  r([-.102,wristY-.025,wristZ-.08],[-.043,wristY+.015,wristZ+.055],.063,glove,7,.05);
+  b(0,-.015,.083,.117,.107,.245,black);
+  b(0,.018,.086,.122,.048,.242,rail);
+  b(0,-.001,.275,.118,.117,.351,body);
+  b(0,.047,.29,.112,.059,.331,rail);
+  b(0,-.12-.29*pull,.295,.085,.19,.125,black);
+  for(let i=0;i<3;i++)b(-.044,-.127-.29*pull,.256+.036*i,.007,.137,.019,metal);
+  b(0,-.215-.29*pull,.295,.093,.02,.131,rail);
+  b(0,-.005,.559,.092,.105,.25,body);
+  b(0,.052,.54,.077,.024,.24,black);
+  for(let i=0;i<18;i++)b(0,.073,.118+.031*i,.094,.014,.018,lit);
+  for(let i=0;i<6;i++){
+   b(-.049,.015,.467+.035*i,.009,.022,.02,black);
+   b(-.045,-.03,.462+.035*i,.019,.016,.018,metal)
+  }
+  r([0,.008,.641],[0,.008,.85],.029,black);
+  r([0,.008,.802],[0,.008,.876],.038,metal);
+  for(let i=0;i<3;i++)r([0,.008,.81+i*.022],[0,.008,.818+i*.022],.039,black);
+  b(-.061,.004,.274,.009,.054,.148,black);b(-.067,.006,.28,.008,.032,.116,lit);b(-.073,.005,.229,.027,.027,.058,rail);
+  for(let i=0;i<2;i++)b(-.062,.008,.134+i*.023,.006,.065,.011,amber);
+  for(let j=0;j<4;j++)r([-.072,wristY+.026,wristZ+.009+j*.032],[-.046,wristY+.092,wristZ+.009+j*.032],.018,glove,6);
+  b(0,.059,.67,.043,.111,.036,black);b(0,.12,.67,.011,.032,.018,amber);
+  if(id===2){
+   b(0,.103,.321,.088,.074,.213,black);r([0,.154,.108],[0,.154,.545],.067,rail,12);
+   r([0,.154,.098],[0,.154,.171],.082,black,12);
+   r([0,.154,.091],[0,.154,.097],.065,0x2e5964,12);
+   r([0,.154,.09],[0,.154,.091],.043,0x162733,12);
+   b(0,.228,.285,.074,.046,.085,black)
+  }else{
+   b(0,.088,.249,.108,.025,.139,black);
+   for(let i of [-1,1])b(i*.048,.124,.248,.016,.079,.05,metal);
+   b(0,.163,.248,.108,.016,.05,rail);b(0,.12,.249,.008,.008,.006,0xff542d);
+   b(0,.085,.183,.076,.024,.012,lit);
+   for(let i of [-1,1])b(i*.022,.085,.174,.01,.008,.005,amber)
+  }
+ }
+ if(kick>0){
+  let z=id===4?.465:.88;
+  for(let i=0;i<8;i++){
+   let a=i*TAU/8;
+   r([0,.01,z],[cos(a)*.135,sin(a)*.14,z+.16],.041,i%2?0xffae22:0xffdb73,4,.001)
+  }
+  r([0,.01,z],[0,.01,z+.3],.076,0xfff9c1,7,.005)
+ }
+}
+function renderMatch(){
+ let u=watch;beginView({x:u.x,y:u.alive?eyep(u):.56,z:u.z,yaw:u.yaw,pitch:u.pitch},(zoom?.42:1.26)*min(1.39,max(1,1.35*H/W)));
+ for(let v of G.units)drawUnit(v);
+ let b=G.bomb;actor.trans=null;
+ if(b.planted||!b.carrier&&settings.mode===0){
+  actor.box(b.x,.16,b.z,.6,.3,.42,0x1f282e);actor.box(b.x,.315,b.z,.49,.03,.29,0xf3aa12,9);
+  actor.box(b.x,.365,b.z,.09,.09,.09,G.clock%1<.5?0xff302a:0x8a1923)
+ }
+ for(let r of G.rays)if(!r.self)actor.rod(r.a,r.b,.009,0xffce72,3);
+ drawHands();endView();drawHud()
+}

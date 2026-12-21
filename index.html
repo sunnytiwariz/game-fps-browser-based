@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Breachline • Tactical FPS</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ffc236' d='M0 55 23 9h17L17 55zm25 0L48 9h16L42 55z'/%3E%3C/svg%3E">
+<link rel="preload" href="assets/port.png" as="image">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="scene"></canvas><canvas id="hud"></canvas>
+<div id="touch" hidden>
+<div id="stick"><i></i></div><button data-k="KeyF" id="fire">FIRE</button><button data-k="Space">JUMP</button><button data-k="KeyR">R</button><button data-k="KeyE">USE</button><button data-k="KeyQ">SWAP</button><button data-k="KeyB">BUY</button><button data-k="KeyP">II</button><button data-k="Zoom">AIM</button>
+</div>
+<section id="menu">
+<div id="art"></div><div class="shade"></div>
+<div id="tools"><button id="audio" title="Toggle sound" aria-label="Toggle sound"></button><button id="full" title="Full screen" aria-label="Full screen"></button></div>
+<main>
+<div class="eyebrow"><span class="mark"></span> TACTICAL FPS</div>
+<h1>BREACHLINE</h1>
+<nav>
+<button id="play" class="primary"><svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M5 2L22 12 5 22Z"/></svg>Play vs bots</button>
+<button id="setup"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h5m4 0h9"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg>Match setup</button>
+<button id="controls"><svg viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="1"/><path d="M5 9h.1M8.5 9h.1M12 9h.1M15.5 9h.1M19 9h.1M5 12h.1M8.5 12h.1M12 12h.1M15.5 12h.1M19 12h.1M9 15.5h6"/></svg>Controls</button>
+<button id="options"><svg viewBox="0 0 24 24"><path d="M10 2h4l.8 2.6 2 .9 2.5-1.1 2.1 3.7-2 2.1v3.5l2 2.2-2.1 3.7-2.7-1-1.9.9L14 22h-4l-.8-2.5-2-.9-2.5 1-2.1-3.7 2-2.2v-3.5l-2-2.1 2.1-3.7 2.6 1.1 1.9-.9z"/><circle cx="12" cy="12" r="3.5"/></svg>Settings</button>
+</nav></main>
+<footer><svg viewBox="0 0 24 24"><path d="M19.5 10C19.5 15 12 22 12 22S4.5 15 4.5 10a7.5 7.5 0 1115 0z"/><circle cx="12" cy="10" r="2.6"/></svg><b id="mapname">Port Azul</b><i></i><span id="summary"></span></footer>
+</section>
+<div id="modal" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="panelName"></section></div>
+<script src="src/render.js"></script><script src="src/port.js"></script><script src="src/match.js"></script><script src="src/models.js"></script><script src="src/hud.js"></script><script src="src/app.js"></script>
+</body></html>
