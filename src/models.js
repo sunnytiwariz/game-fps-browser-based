@@ -23,43 +23,8 @@ function drawUnit(u){
  if(dis(watch,u)>3&&!clearSight(watch,u)&&ray(watch.x,eyep(watch),watch.z,u.x-watch.x,.18,u.z-watch.z,1)<.96)return;
  let p=project(u.x,1,u.z);
  if(!p||(p[2]>2&&(p[0]<-W*.22||p[0]>W*1.22)))return;
- if(isKite(u)){drawKite(actor,u,poseFor(u),p[2]);return}
- if(isSlate(u)){drawSlate(actor,u,poseFor(u),p[2]);return}
- let m=actor,b=(...a)=>m.box(...a),r=(a,z,w,col,n,t)=>m.rod(a,z,w,col,!gl||settings.quality===0?4:n,t);
- m.locate(u.x,u.y,u.z,u.yaw);
- let dark=0x1b2229,vest=0x313c42,cloth=u.team?0xb5462c:0x22649b,trim=u.team?0xffad46:0x7be3ff;
- let pose=poseFor(u),phase=pose.stride,run=pose.gait;
- let d=u.duck*.51+.037*run*cos(2*phase);
- let lean=pose.cant*.052, fireKick=clamp(u.flash/.065,0,1);
- b(0,.02,0,.76,.018,.58,0x766857);
- for(let s of [-1,1]){
-  let k=s*sin(phase)*run*.265;
-  let lift=max(0,s*cos(phase))*.144*run;
-  let knee=.46-d*.30+.39*lift,reach=.056+k*.48+.17*u.duck+.3*lift;
-  let foot=s*.166+k*pose.cant*.42;
-  r([s*.142,.88-d,0],[s*.163,knee,reach],.143,vest,5,.126);
-  r([s*.163,knee+.02,reach],[foot,.16+lift,k],.12,dark,5,.094);
-  b(foot,.11+lift,k+.05,.225,.215,.35,dark);
-  b(s*.17,knee,reach+.09,.19,.16,.07,0x5b574a)
- }
- m.locate(u.x+cos(u.yaw)*lean,u.y-d,u.z-sin(u.yaw)*lean,u.yaw);
- b(0,.88,0,.51,.23,.35,dark);b(0,1.16,0,.55,.56,.39,cloth);
- b(0,1.16,-.19,.48,.49,.17,vest);b(0,1.14,.18,.49,.44,.14,vest);b(0,1.29,-.28,.38,.08,.025,trim);
- for(let j=-1;j<=1;j++)b(j*.15,1.06,.28,.126,.21,.095,0x494942);
- r([0,1.43,0],[0,1.73,.025],.182,dark,8,.16);
- r([0,1.64,0],[0,1.8,0],.221,cloth,8,.182);b(0,1.62,.17,.297,.094,.075,trim);
- for(let s of [-1,1]){
-  let z=s<0?.36:.58;
-  r([s*.29,1.34,0],[s*.37,1.09,.25],.139,cloth,6,.119);
-  r([s*.37,1.09,.25],[-.12,1.27,z],.099,vest,6,.083);
-  b(s*.358,1.27,.066,.145,.12,.16,trim)
- }
- let drop=u.load>0?sin(Math.PI*u.load/u.total):0;
- m.locate(u.x+cos(u.yaw)*lean-fireKick*.065*sin(u.yaw),u.y-d+.021*fireKick-.13*drop,u.z-sin(u.yaw)*lean-fireKick*.065*cos(u.yaw),u.yaw-.22*drop);
- b(-.137,1.34,.51,.126,.15,.74,dark);b(-.137,1.23,.43,.114,.23,.154,dark);
- r([-.137,1.368,.85],[-.137,1.368,1.09],.044,dark);
- if(u.flash>0)r([-.14,1.37,1.09],[-.14,1.37,1.47],.165,0xffcf56,6,.012);
- m.trans=null
+ const draw=isKite(u)?drawKite:drawSlate;
+ draw(actor,u,poseFor(u),p[2])
 }
 function drawHands(){
  let u=watch;if(!u.alive||zoom)return;
@@ -80,11 +45,11 @@ function drawHands(){
  let aim=-.157-load*.36+pose.ax*.78-side*.019+action*.22;
  m.locate(x-load*.035,y,.235-shove*.053+load*.135+action*.055,aim);
  let b=(x,y,z,w,h,d,col,t=0)=>m.box(x*s,y*s,z*l,w*s,h*s,d*l,col,t),r=(a,c,w,col,n=8,v=w)=>m.rod(a.map((x,i)=>x*(i===2?l:s)),c.map((x,i)=>x*(i===2?l:s)),w*s,col,(!gl||settings.quality===0)?min(n,5):n,v*s);
- const kite=isKite(u),slate=isSlate(u);
- const black=0x171c22,metal=0x36404a,rail=0x242a30,lit=0x56606a,glove=kite?0x525147:slate?0x383a40:0x292e33,amber=0xffb325,cloth=(kite||slate)?0xc49480:0x364657,body=id===3?0x946540:id===2?0x808065:id===1?0x526577:metal;
+ const kite=isKite(u);
+ const black=0x171c22,metal=0x36404a,rail=0x242a30,lit=0x56606a,glove=kite?0x525147:0x383a40,amber=0xffb325,cloth=0xc49480,body=id===3?0x946540:id===2?0x808065:id===1?0x526577:metal;
  r([.09,-.27,-.09],[.02,-.123,.176],.089,cloth,8,.063);
  r([.016,-.118,.14],[0,-.055,.205],.075,glove,7,.061);
- if(kite||slate)r([.028,-.143,.133],[.015,-.115,.166],.077,kite?0x393930:black,8,.076);
+ r([.028,-.143,.133],[.015,-.115,.166],.077,kite?0x393930:black,8,.076);
  if(id===5){
   let slash=sin(Math.PI*clamp((.4-u.cool)/.29,0,1));
   m.locate(x-.013-slash*.175,y+.01+slash*.065,.33+slash*.18,.32-slash*.91);
@@ -106,13 +71,13 @@ function drawHands(){
   let wristY=-.09-.07*reach-.29*pull,wristZ=.495-.21*reach;
   r([-.245,-.24,-.01],[-.065,wristY,wristZ],.081,cloth,8,.054);
   r([-.102,wristY-.025,wristZ-.08],[-.043,wristY+.015,wristZ+.055],.063,glove,7,.05);
-  if(slate){
+  if(!kite){
    // The watch follows the support wrist through magazine changes.
    r([-.128,wristY-.048,wristZ-.152],[-.109,wristY-.029,wristZ-.094],.07,black,8,.067);
    r([-.148,wristY+.014,wristZ-.122],[-.156,wristY+.03,wristZ-.122],.039,rail,10);
    r([-.156,wristY+.03,wristZ-.122],[-.158,wristY+.034,wristZ-.122],.032,0x101518,10);
    r([-.158,wristY+.035,wristZ-.122],[-.169,wristY+.03,wristZ-.136],.003,0xd3d4cf,4)
-  }else if(kite){
+  }else{
    r([-.116,wristY-.038,wristZ-.115],[-.1,wristY-.023,wristZ-.072],.066,0x34342e,8,.068);
    r([-.112,wristY-.034,wristZ-.105],[-.103,wristY-.027,wristZ-.082],.069,0x6d6a59);
    b(-.136,wristY+.02,wristZ-.092,.031,.014,.028,0xdb8b4e)
@@ -140,7 +105,7 @@ function drawHands(){
   for(let j=0;j<4;j++){
    const z=wristZ+.009+j*.032;
    r([-.072,wristY+.026,z],[-.046,wristY+.092,z],.018,glove,6);
-   if(kite||slate)r([-.056,wristY+.067,z],[-.035,wristY+.098-abs(j-1)*.004,z],.017,cloth,6,.014)
+   r([-.056,wristY+.067,z],[-.035,wristY+.098-abs(j-1)*.004,z],.017,cloth,6,.014)
   }
   b(0,.059,.67,.043,.111,.036,black);b(0,.12,.67,.011,.032,.018,amber);
   if(id===2){

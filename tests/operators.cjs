@@ -9,16 +9,22 @@ const doc={
  createElement:()=>({getContext:()=>({})})
 };
 function check(){
- resetGame();
- assert.equal(G.units.filter(isKite).length,1);
- assert.equal(G.units.filter(isSlate).length,1);
+ for(const size of [1,3,5])for(const side of [0,1]){
+  Object.assign(settings,{size,side});resetGame();
+  assert.equal(G.units.filter(isKite).length,size);
+  assert.equal(G.units.filter(isSlate).length,size);
+  for(const u of G.units){
+   assert.equal(isKite(u),u.team===1);
+   assert.equal(isSlate(u),u.team===0);
+  }
+ }
  actor=new Batch();hand=new Batch();
  const verify=batch=>{
   assert(batch.used>0&&batch.used%24===0);
   assert(batch.data.subarray(0,batch.used).every(Number.isFinite),'invalid vertex')
  };
  let cases=0;
- for(const u of G.units.filter(u=>!u.index)){
+ for(const u of G.units){
   watch=u;
   const draw=isKite(u)?drawKite:drawSlate;
   for(const mode of ['stretch','idle','match']){

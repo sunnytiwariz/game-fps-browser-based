@@ -1,5 +1,5 @@
 // Kite | The same articulated mesh is used in the operator room and in the match.
-function isKite(u){return !!u && u.team===1 && u.index===0}
+function isKite(u){return !!u && u.team===1}
 const kiteRings={};
 function drawKite(m,u,pose,range,mode='match'){
  const stretch=mode==='stretch',relaxed=stretch||mode==='idle';
