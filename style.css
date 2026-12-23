@@ -42,3 +42,6 @@ footer b{font-weight:normal;color:#fcf5e7}footer i{width:1px;height:1.04em;backg
 @media(max-aspect-ratio:1/1){#art{background-position:66% center}.shade{background:linear-gradient(0deg,#060b12f7 5%,#060b1270 63%,transparent),linear-gradient(90deg,#0610187a,transparent)}h1{font-size:17vw}main{top:auto;transform:none;bottom:16%}nav{width:min(82vw,330px)}footer{gap:7px;letter-spacing:.04em;font-size:12px}.eyebrow{font-size:13px}#tools{top:3vh}}
 @media(max-height:570px) and (orientation:landscape){h1{font-size:min(11.5vw,17vh);margin-bottom:4vh}nav{width:34vw}nav button,nav button.primary{font-size:4.6vh;min-height:9.35vh}nav button.primary{min-height:12vh;font-size:5.3vh}footer,.eyebrow{font-size:12px}footer{bottom:3.7vh}#tools button{width:34px;height:34px}.panel{padding:20px}.panel h2{font-size:36px;margin-bottom:14px}.panel .row{min-height:43px}.panel .close{top:14px;right:16px}.panel .primary{margin-top:15px;min-height:42px}}
 
+#operator span{font: .56em DM,monospace;letter-spacing:.1em;color:var(--gold);border-left:1px solid #ffc33780;padding-left:.7em;margin-left:-.65em}
+@media(max-height:570px) and (orientation:landscape){main{top:46%}nav button:not(.primary){min-height:8.45vh}}
+@media(max-height:555px) and (orientation:portrait){main{bottom:13%}nav button:not(.primary){min-height:8vh}button.primary{min-height:10vh}h1{font-size:14.5vw}}

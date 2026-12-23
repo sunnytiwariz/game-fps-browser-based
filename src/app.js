@@ -53,7 +53,7 @@ function show(name,title,html,back=true){
  if(back)$('back').onclick=closeDialog;
  panel.scrollTop=0;
 }
-function hide(){modal.hidden=true;dialog='';panel.innerHTML=''}
+function hide(){modal.classList.remove('buying');modal.hidden=true;dialog='';panel.innerHTML=''}
 function closeDialog(){if(dialog==='buy'||dialog==='pause')resume();else if(state==='paused')pause();else if(dialog!=='end')hide()}
 function closeMatch(){hide();state='menu';stopInput();menu.hidden=false}
 function select(label,id,items){
@@ -99,14 +99,19 @@ function start(){
  resetGame();menu.hidden=true;resume();renderMatch()
 }
 $('play').onclick=start;
+$('operator').onclick=()=>location.href='operators.html?op='+(settings.side?'kite':'slate');
+if(location.hash==='#kite'||location.hash==='#slate'){
+ settings.side=location.hash==='#kite'?1:0;
+ $('setup').click();
+ const showLead=()=>$('panelName').textContent='Play as '+(settings.side?'Kite':'Slate');
+ showLead();
+ panel.querySelector('[data-set="side"]').addEventListener('input',showLead);
+ $('launch').textContent='Start match'
+}
 function shop(){
  if(!canBuy()){note('Buy at spawn during the first 20 seconds');return}
- if(dialog!=='buy'){state='paused';stopInput()}
- show('buy','Buy gear','<div class="micro">Balance  $'+P.cash+'</div>'+[0,1,2,3,6].map((id,i)=>{
-  let armor=id===6,w=guns[id],cost=armor?650:w.cost,have=armor?P.armor===100:P.inv[0]?.id===id;
-  return '<button data-item="'+id+'" class="shop" '+(have||P.cash<cost?'disabled':'')+'>'+(i+1)+'  '+(armor?'Full armor':w.name+'  /  '+w.type)+'<span>'+(have?'Equipped':'$'+cost)+'</span></button>'
- }).join('')+'<button class="primary" id="backIn">Return to match</button>');
- panel.querySelectorAll('[data-item]').forEach(el=>el.onclick=()=>purchase(+el.dataset.item));$('backIn').onclick=resume
+ if(dialog==='buy')armory.refresh();
+ else{state='paused';stopInput();armory.open()}
 }
 function endMatch(){
  state='end';stopInput();show('end',G.winner===P.team?'Victory':'Defeat','<div class="micro">'+maps[settings.map]+'   /   '+G.score[P.team]+' – '+G.score[1-P.team]+'</div><p>'+P.kills+' eliminations   ·   '+P.deaths+' deaths</p><button class="primary" id="again">Play again</button><button id="leave" class="alt">Main menu</button>',false);
@@ -117,7 +122,7 @@ function press(code){
  if(code==='Escape'||code==='KeyP'){
   if(dialog)closeDialog();else if(state==='play')pause();return
  }
- if(dialog==='buy'){if(code==='KeyB')resume();else if(/^Digit[1-5]$/.test(code))purchase([0,1,2,3,6][+code[5]-1]);return}
+ if(dialog==='buy'){if(code==='KeyB')resume();else if(/^Digit[1-5]$/.test(code))armory.shortcut(+code[5]-1);return}
  if(state!=='play')return;
  keys[code]=true;
  if(code==='KeyB')shop();if(!P.alive)return;

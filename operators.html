@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Operators • Breachline</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ffc236' d='M0 55 23 9h17L17 55zm25 0L48 9h16L42 55z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="src/showcase.css">
+</head>
+<body>
+<header>
+  <a href="index.html" id="back"><svg viewBox="0 0 24 24"><path d="M10 5l-7 7 7 7M3 12h18"/></svg> Main menu</a>
+  <b><i></i> BREACHLINE</b>
+  <span>Operators</span>
+</header>
+<main>
+  <aside>
+    <div class="identity"><small id="team">Attackers</small><h1 id="name">Kite</h1></div>
+    <div class="roster" role="group" aria-label="Operator">
+      <button id="slate" aria-pressed="false">Slate</button>
+      <button id="kite" aria-pressed="true">Kite</button>
+    </div>
+    <div class="views" role="group" aria-label="View">
+      <button id="artTab" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1"/><circle cx="9" cy="9" r="2"/><path d="M3 18l6-5 3 3 4-5 5 6"/></svg>Artwork</button>
+      <button id="modelTab" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 2L2 7v10l10 5 10-5V7L12 2zm0 20V12M2 7l10 5 10-5"/></svg>3D model</button>
+    </div>
+    <a id="deploy" href="index.html#kite"><span id="action">Play as Kite</span><svg viewBox="0 0 24 24"><path d="M14 5l7 7-7 7M21 12H3"/></svg></a>
+  </aside>
+  <section aria-label="Character preview">
+    <div id="board">
+      <div id="art">
+        <img id="angles" alt="Character turnaround" draggable="false">
+      </div>
+      <canvas id="scene" hidden tabindex="0" aria-label="Operator model. Drag or use left and right arrows to rotate. Use plus or minus to zoom."></canvas>
+      <canvas id="hud" hidden></canvas>
+      <div id="tools" hidden>
+        <button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button>
+        <button id="reset" aria-label="Reset view"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6M4 4v7h7"/></svg></button>
+      </div>
+    </div>
+    <footer id="artInfo">
+      <span>Character turnaround</span>
+      <a id="original" hidden href="assets/slate.webp" target="_blank" rel="noopener">Original</a>
+      <a id="fullArt" href="art/kite-turnaround.png" target="_blank" rel="noopener">Full resolution <svg viewBox="0 0 24 24"><path d="M5 19L19 5M5 5h14v14"/></svg></a>
+    </footer>
+    <footer id="controls" hidden>
+      <div role="group" aria-label="Animation" id="poses">
+        <button aria-pressed="true" data-pose="stretch">Stretch</button>
+        <button data-pose="idle">Idle</button><button data-pose="ready">Ready</button>
+        <button data-pose="run">Run</button><button data-pose="duck">Crouch</button>
+        <button data-pose="reload">Reload</button>
+      </div>
+      <span>Drag to rotate</span>
+    </footer>
+  </section>
+</main>
+<script src="src/render.js"></script><script src="src/match.js"></script>
+<script src="src/kite.js"></script><script src="src/slate.js"></script><script src="src/showcase.js"></script>
+</body>
+</html>
