@@ -13,9 +13,16 @@ function check(){
   Object.assign(settings,{size,side});resetGame();
   assert.equal(G.units.filter(isKite).length,size);
   assert.equal(G.units.filter(isSlate).length,size);
-  for(const u of G.units){
-   assert.equal(isKite(u),u.team===1);
-   assert.equal(isSlate(u),u.team===0);
+  for(const t of [0,1]){
+   const team=G.units.filter(u=>u.team===t);
+   assert.equal(isKite(team[0]),t===1);
+   assert.equal(isSlate(team[0]),t===0);
+   const mates=team.slice(1);
+   assert.equal(mates.filter(isKite).length,(size-1)/2);
+   assert.equal(mates.filter(isSlate).length,(size-1)/2);
+   for(let i=0;i<mates.length;i+=2){
+    assert.notEqual(isKite(mates[i]),isKite(mates[i+1]));
+   }
   }
  }
  actor=new Batch();hand=new Batch();

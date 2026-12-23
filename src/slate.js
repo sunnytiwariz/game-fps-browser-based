@@ -1,5 +1,5 @@
 // Slate • Defender. The signature pose is selected with the shared "stretch" control.
-function isSlate(u){return !!u && u.team===0}
+function isSlate(u){return !!u && !isKite(u)}
 const slateRings={};
 function drawSlate(m,u,pose,range,mode='match'){
  const raised=mode==='stretch',relaxed=raised||mode==='idle';

@@ -17,7 +17,7 @@ Open http://localhost:8080, then choose **Play vs bots**. For best performance, 
 
 ## Play
 
-Open **Operators** to compare the artwork with the animated 3D models. Drag to rotate, use the wheel to zoom and try the different poses. Choose **Play as Slate** for Defenders or **Play as Kite** for Attackers. Every Defender uses Slate’s model and every Attacker uses Kite’s. Bots keep their individual names. Both operators use the same movement and damage rules.
+Open **Operators** to compare the artwork with the animated 3D models. Drag to rotate, use the wheel to zoom and try the different poses. Choose **Play as Slate** for Defenders or **Play as Kite** for Attackers. Both teams mix the two models. Your bot teammates include one of each in 3v3 and two of each in 5v5. Friendly names appear in blue. Both operators use the same movement and damage rules.
 
 Press **B** near spawn in the first 20 seconds. Hover over a weapon to see its stats, then click to buy. On a touchscreen, tap to preview and confirm with **Buy**. Keys **1–5** buy directly while the wheel is open. Press **B** or **Escape** to resume.
 

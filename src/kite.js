@@ -1,5 +1,6 @@
 // Kite | The same articulated mesh is used in the operator room and in the match.
-function isKite(u){return !!u && u.team===1}
+// The chosen lead stays in slot zero. Alternate both rigs in every bot pair.
+function isKite(u){return !!u && (u.index%2===0 ? u.team===1 : u.team===0)}
 const kiteRings={};
 function drawKite(m,u,pose,range,mode='match'){
  const stretch=mode==='stretch',relaxed=stretch||mode==='idle';
