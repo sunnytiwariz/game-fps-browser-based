@@ -40,9 +40,9 @@ function round(){
    u.inv=[G.round===1||!u.self?ammo(u.self?0:[0,1,0,3,0][i]):null,ammo(4),ammo(5)];u.armor=G.round===1||!u.self?75:0
   }
   for(let w of u.inv)if(w)Object.assign(w,ammo(w.id));
-  Object.assign(u,{alive:true,x,y:0,z,yaw:t?Math.PI:0,pitch:0,hp:100,duck:0,vy:0,vx:0,vz:0,grounded:true,land:0,landSpeed:0,gait:0,strafe:0,kickLeft:0,kickDelay:0,kickPitch:0,slot:u.inv[0]?0:1,load:0,cool:0,recoil:0,draw:0,walk:0,moving:false,progress:0,flash:0,ai:0,enemy:null,seen:0,wait:0,trail:[],route:0,target:null,burst:0,hide:0,cover:null,last:0,deadTime:0,site:i===1?0:i===2?1:i%2});
+  Object.assign(u,{alive:true,x,y:0,z,yaw:t?Math.PI:0,pitch:0,hp:100,duck:0,vy:0,vx:0,vz:0,grounded:true,jumpBuffer:0,ledgeTime:0,land:0,landSpeed:0,gait:0,strafe:0,kickLeft:0,kickDelay:0,kickPitch:0,slot:u.inv[0]?0:1,load:0,cool:0,recoil:0,draw:0,walk:0,moving:false,progress:0,flash:0,ai:0,enemy:null,seen:0,wait:0,trail:[],route:0,target:null,burst:0,hide:0,cover:null,last:0,deadTime:0,site:i===1?0:i===2?1:i%2});
  }
- watch=P;zoom=down=false;lastSlot=P.slot?0:1;hit=hurt=flash=step=sway=0;goalTime=0;sound('start')
+ watch=P;zoom=down=keys.Space=keys.jumpPressed=false;lastSlot=P.slot?0:1;hit=hurt=flash=step=sway=0;goalTime=0;sound('start')
 }
 function finish(team,reason){
  if(G.end)return;G.winner=team;G.reason=reason;G.score[team]++;G.end=3.6;G.finished=G.score[team]>=settings.limit;
@@ -157,13 +157,70 @@ function interact(u,drive,dt){
  }
  return true
 }
+// The bot grid keeps its conservative clearance. Use a round footprint for
+// the player so a glancing contact preserves the velocity along the wall.
+const playerRadius=.33;
+function slidePlayer(u,dx,dz){
+ // At 90 Hz even the fastest airborne step is under a quarter of the radius.
+ const startX=u.x,startZ=u.z;
+ u.x+=dx;u.z+=dz;
+ for(let pass=0;pass<=8;pass++){
+  let hitWall=false;
+  for(const b of solids){
+   if(u.y>=b.h||u.x<=b.l-playerRadius||u.x>=b.r+playerRadius||
+      u.z<=b.f-playerRadius||u.z>=b.b+playerRadius)continue;
+   const x=u.x-clamp(u.x,b.l,b.r),z=u.z-clamp(u.z,b.f,b.b);
+   const d=Math.hypot(x,z);
+   if(d>=playerRadius)continue;
+   // Opposing walls can pinch tighter than a player's diameter. Keep the
+   // last valid position instead of oscillating between contact normals.
+   if(pass===8||!d){u.x=startX;u.z=startZ;u.vx=u.vz=0;return}
+   const nx=x/d,nz=z/d,push=playerRadius-d+1e-7;
+   u.x+=nx*push;u.z+=nz*push;
+   const inward=min(0,u.vx*nx+u.vz*nz);
+   u.vx-=nx*inward;u.vz-=nz*inward;
+   hitWall=true
+  }
+  if(!hitWall)break
+ }
+ const x=clamp(u.x,-18.68,18.68),z=clamp(u.z,-4.67,36.67);
+ if(x!==u.x){u.x=x;u.vx=0}
+ if(z!==u.z){u.z=z;u.vz=0}
+}
+function playerFloor(u){
+ let floor=0;
+ for(const b of solids){
+  if(b.h<=floor||u.y<b.h)continue;
+  const x=u.x-clamp(u.x,b.l,b.r),z=u.z-clamp(u.z,b.f,b.b);
+  if(x*x+z*z<playerRadius*playerRadius)floor=b.h
+ }
+ return floor
+}
+function groundMove(u,tx,tz,dt){
+ // Integrate each speed ramp, including the part of a tick after reaching
+ // the target. Counter-strafing brakes quickly only up to the stop.
+ let dx=0,dz=0;
+ const speed=Math.hypot(u.vx,u.vz),goal=Math.hypot(tx,tz);
+ if(u.vx*tx+u.vz*tz<-.5*speed*goal){
+  const brake=min(dt,speed/116),fraction=max(0,1-brake*116/speed);
+  dx=u.vx*brake*(1+fraction)*.5;dz=u.vz*brake*(1+fraction)*.5;
+  u.vx*=fraction;u.vz*=fraction;dt-=brake
+ }
+ const vx=tx-u.vx,vz=tz-u.vz,time=Math.hypot(vx,vz)/(goal?62:71);
+ const ramp=min(dt,time),mix=time? ramp/time:1;
+ u.vx+=vx*mix;u.vz+=vz*mix;
+ slidePlayer(u,dx+u.vx*dt-vx*mix*ramp*.5,dz+u.vz*dt-vz*mix*ramp*.5)
+}
 function player(dt){
  let u=P;
  if(keys.ArrowLeft||keys.ArrowRight)u.yaw+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*dt*2.2;
  u.pitch=clamp(u.pitch+((keys.ArrowUp?1:0)-(keys.ArrowDown?1:0))*dt*1.5,-1.46,1.46);
- u.duck=lerp(u.duck,keys.ControlLeft||keys.KeyC?1:0,min(1,dt*15));
+ const crouch=keys.ControlLeft||keys.ControlRight||keys.KeyC?1:0;
+ const walking=keys.ShiftLeft||keys.ShiftRight;
+ u.duck=lerp(u.duck,crouch,1-Math.exp(-17*dt));
+ if(abs(crouch-u.duck)<.001)u.duck=crouch;
  let a=(keys.KeyD?1:0)-(keys.KeyA?1:0)+(G.jx||0),f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-(G.jy||0),len=max(1,Math.hypot(a,f));
- let s=guns[u.inv[u.slot].id].move*(keys.ShiftLeft||zoom?.53:1)*(1-u.duck*.58)/len;
+ let s=guns[u.inv[u.slot].id].move*(walking||zoom?.53:1)*(1-u.duck*.58)/len;
  // Recover only the portion of kick the player did not already correct.
  u.kickLeft=max(0,u.kickLeft+min(0,u.pitch-u.kickPitch));
  u.kickDelay-=dt;
@@ -172,47 +229,52 @@ function player(dt){
   u.pitch=max(-1.46,u.pitch-recover);u.kickLeft-=recover
  }
  u.kickPitch=u.pitch;
- const grounded=u.grounded;
- if(keys.Space&&grounded){u.vy=6.62;keys.Space=false;u.grounded=false}
- // Limit horizontal acceleration in air and preserve existing momentum on release.
- const ca=cos(u.yaw),sa=sin(u.yaw),wishX=(a*ca+f*sa)*s,wishZ=(f*ca-a*sa)*s;
- if(grounded){
-  const counter=wishX*u.vx+wishZ*u.vz<0;
-  const accel=counter?99:(a||f)?57:66;
-  const dx=wishX-u.vx,dz=wishZ-u.vz,mix=min(1,accel*dt/max(.0001,Math.hypot(dx,dz)));
-  u.vx+=dx*mix;u.vz+=dz*mix
- }else if(a||f){
-  const length=max(.001,Math.hypot(wishX,wishZ)),ax=wishX/length,az=wishZ/length;
-  const accel=clamp(length-u.vx*ax-u.vz*az,0,7.5*dt);
-  u.vx+=ax*accel;u.vz+=az*accel;
-  const speed=Math.hypot(u.vx,u.vz);
-  if(speed>6.35){u.vx*=6.35/speed;u.vz*=6.35/speed}
+ const grounded=u.grounded,using=interact(u,keys.KeyE,dt);
+ if(keys.Space||keys.jumpPressed)u.jumpBuffer=.095;
+ keys.Space=keys.jumpPressed=false;
+ if(using)u.jumpBuffer=0;
+ if(u.jumpBuffer>0&&(grounded||u.ledgeTime>0)){
+  u.vy=6.62;u.grounded=false;u.jumpBuffer=u.ledgeTime=0
  }
- let using=interact(u,keys.KeyE,dt);
+ u.jumpBuffer=max(0,u.jumpBuffer-dt);
+ u.ledgeTime=max(0,u.ledgeTime-dt);
+ const ca=cos(u.yaw),sa=sin(u.yaw),wishX=(a*ca+f*sa)*s,wishZ=(f*ca-a*sa)*s;
+ // Resolve upward travel first so a jump clearing a lip this tick doesn't
+ // lose its forward speed. On descent, sample support before falling.
+ const oldX=u.x,oldZ=u.z,nextY=u.y+u.vy*dt-9.5*dt*dt;
+ u.y=max(u.y,nextY);
  if(using)u.vx=u.vz=0;
- const oldX=u.x,oldZ=u.z;
- move(u,u.vx*dt,u.vz*dt);
- if(u.x===oldX)u.vx=0;
- if(u.z===oldZ)u.vz=0;
- // Resolve the vertical step against the floor under the new footprint.
- let floor=0;
- for(let q of solids)if(u.y>=q.h-.01&&u.x>q.l-.33&&u.x<q.r+.33&&u.z>q.f-.33&&u.z<q.b+.33)floor=max(floor,q.h);
- u.y+=u.vy*dt-9.5*dt*dt;u.vy-=19*dt;
+ else if(grounded)groundMove(u,wishX,wishZ,dt);
+ else{
+  // Releasing the stick in midair preserves momentum. Turning adds only
+  // the missing component along the input, with a cap on total air speed.
+  if(a||f){
+   const length=Math.hypot(wishX,wishZ),ax=wishX/length,az=wishZ/length;
+   const accel=clamp(length-u.vx*ax-u.vz*az,0,7.5*dt);
+   u.vx+=ax*accel;u.vz+=az*accel;
+   const speed=Math.hypot(u.vx,u.vz);
+   if(speed>6.35){u.vx*=6.35/speed;u.vz*=6.35/speed}
+  }
+  slidePlayer(u,u.vx*dt,u.vz*dt)
+ }
+ const floor=playerFloor(u);
+ if(u.grounded&&u.y>floor)u.ledgeTime=.065;
+ u.y=nextY;u.vy-=19*dt;
  u.grounded=u.y<=floor;
  if(u.grounded){
   if(!grounded&&u.vy< -2.5){u.landSpeed=clamp(-u.vy*7,0,54);step=0;sound('step',.64)}
-  u.y=floor;u.vy=0
+  u.y=floor;u.vy=u.ledgeTime=0
  }
  // Critically damped landing movement. Keep the physical aim origin stable.
  let falloff=Math.exp(-22*dt),impulse=u.landSpeed+22*u.land;
  u.land=clamp((u.land+impulse*dt)*falloff,0,1);
  u.landSpeed=(u.landSpeed-22*impulse*dt)*falloff;
  if(u.land<.0001&&u.landSpeed<=0)u.land=u.landSpeed=0;
- const speed=Math.hypot(u.vx,u.vz),dist=speed*dt,blend=1-Math.exp(-16*dt);
+ const speed=Math.hypot(u.vx,u.vz),dist=Math.hypot(u.x-oldX,u.z-oldZ),blend=1-Math.exp(-16*dt);
  u.gait=lerp(u.gait,u.grounded?min(1,speed/5):0,blend);
  u.strafe=lerp(u.strafe,clamp((u.vx*ca-u.vz*sa)/5,-1,1),blend);
  u.moving=speed>.6;
- if(u.grounded){sway+=dist*2.36;step+=dist;if(step>1.9){step-=1.9;sound('step',keys.ShiftLeft||u.duck>.7?.1:.44)}}
+ if(grounded&&u.grounded){sway+=dist*2.36;step+=dist;if(step>1.9){step-=1.9;sound('step',walking||u.duck>.7?.1:.44)}}
  if(using)return;
  if(down||keys.KeyF)fire(u)
 }

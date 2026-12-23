@@ -44,6 +44,7 @@ function sound(type,vol=1){
 $('audio').onclick=()=>{settings.mute=!settings.mute;save();audioInit();sound('tick')};
 function stopInput(){
  for(let k in keys)keys[k]=false;
+ if(P)P.jumpBuffer=0;
  down=false;zoom=false;G.jx=G.jy=0;captured=false;look=0;
  if(document.pointerLockElement)document.exitPointerLock();$('touch').hidden=true
 }
@@ -157,6 +158,8 @@ function press(code){
  if(state!=='play')return;
  keys[code]=true;
  if(code==='KeyB')shop();if(!P.alive)return;
+ // A quick tap may be released before the next simulation tick.
+ if(code==='Space')keys.jumpPressed=true;
  if(code==='KeyR')reload(P);
  if(code==='Zoom')scope();
  if(/^Digit[123]$/.test(code))equip(Number(code[5])-1);
@@ -199,7 +202,13 @@ for(let el of document.querySelectorAll('#touch button')){
 }
 const stick=$('stick');
 stick.onpointerdown=e=>{e.preventDefault();stick.setPointerCapture(e.pointerId);stick.onpointermove(e)};
-stick.onpointermove=e=>{if(!stick.hasPointerCapture(e.pointerId))return;let q=stick.getBoundingClientRect();G.jx=clamp((e.clientX-q.left-52)/39,-1,1);G.jy=clamp((e.clientY-q.top-52)/39,-1,1);stick.firstElementChild.style.transform='translate('+G.jx*35+'px,'+G.jy*35+'px)'};
+stick.onpointermove=e=>{
+ if(!stick.hasPointerCapture(e.pointerId))return;
+ const q=stick.getBoundingClientRect(),x=e.clientX-q.left-q.width/2,y=e.clientY-q.top-q.height/2;
+ const length=Math.hypot(x,y),gain=length?clamp((length-4)/35,0,1)/length:0;
+ G.jx=x*gain;G.jy=y*gain;
+ stick.firstElementChild.style.transform='translate('+G.jx*35+'px,'+G.jy*35+'px)'
+};
 stick.onpointerup=stick.onpointercancel=()=>{G.jx=G.jy=0;stick.firstElementChild.style.transform=''};
 addEventListener('resize',()=>{if(ready){resizeView();renderMatch()}});
 function frame(now){
