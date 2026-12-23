@@ -5,7 +5,8 @@ function randomSequence(n){return ()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4
 const paint=randomSequence(82);
 const screen3d=document.getElementById("scene"), overlay=document.getElementById("hud"), hud=overlay.getContext("2d");
 const ctxOptions={alpha:false,antialias:false,powerPreference:"high-performance"};
-const gl=screen3d.getContext("webgl",ctxOptions), soft=gl?null:screen3d.getContext("2d");
+const useCPU=typeof location!=='undefined'&&new URLSearchParams(location.search).get('renderer')==='cpu';
+const gl=useCPU?null:screen3d.getContext("webgl",ctxOptions), soft=gl?null:screen3d.getContext("2d");
 let cachedView,storedPixels,storedDepth;
 let W,H,focal,eye,axisX,axisY,axisZ,world,stationary,hand,actor,program,depth,pixels;
 function resizeView(){

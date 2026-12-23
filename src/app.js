@@ -94,13 +94,44 @@ function resume(){
  hide();state='play';meter=prev=performance.now();fps=frames=0;$('touch').hidden=!isTouch;audioInit();
  if(!isTouch){try{screen3d.requestPointerLock()?.catch(()=>{})}catch{}}
 }
-function start(){
- if(!ready||ready!==settings.map+1){initializeRenderer();ready=settings.map+1}
- resetGame();menu.hidden=true;resume();renderMatch()
+// The WebGL map is drawn first. Never leave it onscreen alone if a later draw fails.
+function reportMatchError(error){
+ console.error('Match stopped',error);
+ state='menu';stopInput();menu.hidden=false;
+ show('error','Match interrupted','<p id="issue"></p><button class="primary" id="retry">Reload game</button><button class="alt" id="compat">Use compatibility mode</button>',false);
+ $('issue').textContent='The game could not draw the match. '+error.message;
+ const restart=software=>{
+  const url=new URL(location.href);
+  url.searchParams.set('v',Date.now());
+  if(software)url.searchParams.set('renderer','cpu');
+  location.replace(url.href)
+ };
+ $('retry').onclick=()=>restart(false);
+ $('compat').onclick=()=>restart(true)
 }
-$('play').onclick=start;
-$('operator').onclick=()=>location.href='operators.html?op='+(settings.side?'kite':'slate');
-if(location.hash==='#kite'||location.hash==='#slate'){
+function start(){
+ try{
+  if(!ready||ready!==settings.map+1){initializeRenderer();ready=settings.map+1}
+  resetGame();renderMatch();menu.hidden=true;resume()
+ }catch(error){reportMatchError(error)}
+}
+const legacyMenu=!$('operator');
+if(legacyMenu){
+ // A cached pre-operator index loads models.js without either character script.
+ $('play').disabled=true;
+ $('play').textContent='Updating game…';
+ const url=new URL(location.href);
+ if(!url.searchParams.has('refresh')){
+  url.searchParams.set('refresh',Date.now());
+  location.replace(url.href)
+ }else{
+  $('play').disabled=false;$('play').textContent='Reload game';
+  $('play').onclick=()=>location.reload()
+ }
+}else{
+ $('operator').onclick=()=>location.href='operators.html?op='+(settings.side?'kite':'slate')
+}
+if(!legacyMenu&&(location.hash==='#kite'||location.hash==='#slate')){
  settings.side=location.hash==='#kite'?1:0;
  $('setup').click();
  const showLead=()=>$('panelName').textContent='Play as '+(settings.side?'Kite':'Slate');
@@ -172,12 +203,15 @@ stick.onpointermove=e=>{if(!stick.hasPointerCapture(e.pointerId))return;let q=st
 stick.onpointerup=stick.onpointercancel=()=>{G.jx=G.jy=0;stick.firstElementChild.style.transform=''};
 addEventListener('resize',()=>{if(ready){resizeView();renderMatch()}});
 function frame(now){
- if(state==='play'){
+ if(state==='play')try{
   let dt=clamp((now-prev)/1000,0,.125);prev=now;frames++;if(now-meter>=700){fps=Math.round(frames*1000/(now-meter));frames=0;meter=now}
   while(dt>0&&state==='play'){let tick=min(dt,1/90);simulate(tick);dt-=tick}
   renderMatch()
- }
+ }catch(error){reportMatchError(error)}
  requestAnimationFrame(frame)
 }
-requestAnimationFrame(frame);
+if(!legacyMenu){
+ requestAnimationFrame(frame);
+ $('play').onclick=start
+}
 
