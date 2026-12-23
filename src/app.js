@@ -130,7 +130,7 @@ if(legacyMenu){
   $('play').onclick=()=>location.reload()
  }
 }else{
- $('operator').onclick=()=>location.href='operators.html?op='+(settings.side?'kite':'slate')
+ $('operator').onclick=()=>location.href='operators.html?op='+(settings.side?'kite':'slate')+'#model'
 }
 if(!legacyMenu&&(location.hash==='#kite'||location.hash==='#slate')){
  settings.side=location.hash==='#kite'?1:0;

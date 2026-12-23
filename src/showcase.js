@@ -3,7 +3,7 @@ const settings={quality:2};
 const ui=id=>document.getElementById(id);
 const model={preview:true,x:0,y:0,z:0,yaw:Math.PI,pitch:0,duck:0,flash:0,load:0,
  total:guns[0].reload,slot:0,inv:[{id:0}],team:1,index:0};
-let angle=0,scaleFactor=1,poseName='stretch',drag=null,poseStart=0,tickId=0,lastFrame=0;
+let angle=0,scaleFactor=1,poseName='ready',drag=null,poseStart=0,tickId=0,lastFrame=0;
 function fitBoard(){
  if(screen3d.hidden)return;
  const {width,height}=ui('board').getBoundingClientRect();
@@ -28,20 +28,40 @@ function drawFrame(time){
  if(screen3d.hidden)return;
  tickId=requestAnimationFrame(drawFrame);
  if(time-lastFrame<(gl?16:33))return;
+ const dt=clamp((time-lastFrame)*.001,0,.075);
  lastFrame=time;
  const t=(time-poseStart)/1000;
- G.clock=t;
+ G.clock=time/1000;
  const run=poseName==='run',stretch=poseName==='stretch';
  model.yaw=Math.PI+angle;
- model.duck=poseName==='duck'?1:0;
+ const crouch=poseName==='duck'?1:0;
+ model.duck=lerp(model.duck,crouch,1-Math.exp(-16*dt));
  model.load=poseName==='reload'?max(0,model.total-t%(model.total+.5)):0;
- const height=(stretch?2.16:2.05)*max(1,.94*H/W)/scaleFactor;
- const center=(stretch?.98:.91)-model.duck*.24+min(1,scaleFactor-1)*.49;
+ const height=(stretch?2.29:2.19)*max(1,.94*H/W)/scaleFactor;
+ const center=(stretch?.95:.89)-model.duck*.24+min(1,scaleFactor-1)*.49;
  beginView({x:0,y:center,z:-4.9,yaw:0,pitch:0},2*Math.atan(height/9.8));
  if(!gl)new Uint32Array(pixels.data.buffer).fill(0xffd6dbe4);
- const rim=a=>[.54*cos(a),0,.32*sin(a)];
- for(let i=0;i<36;i++)actor.tri([0,0,0],rim(i*TAU/36),rim((i+1)*TAU/36),0xcbbfb8);
- const pose={gait:run?1:0,stride:t*11,cant:0};
+ // A shallow segmented turntable gives the boots a visible ground plane.
+ const rim=(a,r,h=0)=>[r*cos(a),h,r*sin(a)];
+ for(let i=0;i<56;i++){
+  let a=i*TAU/56,b=(i+1)*TAU/56;
+  actor.tri([0,0,0],rim(a,.69),rim(b,.69),0x90969a);
+  actor.quad(rim(a,.69),rim(b,.69),rim(b,.727),rim(a,.727),i%7?0x434e58:0xe9a646);
+  actor.quad(rim(a,.727),rim(b,.727),rim(b,.748,-.021),rim(a,.748,-.021),0x606c73);
+  actor.quad(rim(a,.748,-.021),rim(b,.748,-.021),rim(b,.748,-.055),rim(a,.748,-.055),0x27303b)
+ }
+ for(let s of [-1,1]){
+  const leg=footCycle(s,model.phase||0,model.gait||0,model.duck,1,0);
+  const x=stretch&&model.team?(s<0?-.32:.085):poseName==='idle'||stretch?s*.152:leg.lateral;
+  const z=stretch||poseName==='idle'?.03:leg.z+.052;
+  actor.locate(0,0,0,model.yaw);
+  const point=a=>[x+.115*cos(a),.002,z+.211*sin(a)];
+  for(let j=0;j<16;j++)actor.tri([x,.002,z],point(j*TAU/16),point((j+1)*TAU/16),leg.lift<.06?0x53595e:0x74797e)
+ }
+ actor.trans=null;
+ model.gait=lerp(model.gait||0,run?1:0,1-Math.exp(-14*dt));
+ model.phase=(model.phase||0)+dt*10.6*model.gait;
+ const pose={gait:model.gait,stride:model.phase,cant:0,moveX:0,moveZ:1};
  const draw=model.team?drawKite:drawSlate;
  draw(actor,model,pose,4.9,stretch||poseName==='idle'?poseName:'match');
  endView()
@@ -72,7 +92,7 @@ function selectOperator(kite){
  ui('angles').alt=kite?'Kite stretching, in profile and from behind':'Slate in his signature pose, in profile and from behind';
  ui('fullArt').href=kite?'art/kite-turnaround.png':'art/slate-color.png';
  ui('poses').firstElementChild.textContent=kite?'Stretch':'Pistol';
- angle=0;scaleFactor=1
+ angle=.47;scaleFactor=1
 }
 function syncURL(){
  const op=model.team?'kite':'slate';

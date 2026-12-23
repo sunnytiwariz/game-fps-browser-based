@@ -1,6 +1,6 @@
 # Breachline
 
-[**Play Breachline in your browser**](https://sunnytiwariz.github.io/game-fps-browser-based/) · [Slate](https://sunnytiwariz.github.io/game-fps-browser-based/operators.html?op=slate) · [Kite](https://sunnytiwariz.github.io/game-fps-browser-based/operators.html?op=kite)
+[**Play Breachline in your browser**](https://sunnytiwariz.github.io/game-fps-browser-based/) · [Slate](https://sunnytiwariz.github.io/game-fps-browser-based/operators.html?op=slate#model) · [Kite](https://sunnytiwariz.github.io/game-fps-browser-based/operators.html?op=kite#model)
 
 
 A first-person tactical game for one player and local bots. Everything runs in the browser. No build process, tracking, paid items, or external asset servers.
@@ -14,6 +14,12 @@ python3 -m http.server 8080
 ```
 
 Open http://localhost:8080, then choose **Play vs bots**. For best performance, enable browser hardware acceleration. Choose **Settings → Graphics → Low** for an 800-pixel render width on WebGL. The software fallback uses a reduced resolution and may run much more slowly.
+
+## Movement and graphics
+
+Release a movement key to brake, or tap the opposite key to stop faster. Jumps can be queued just before landing. Weapon sway follows your pace and settles after landing.
+
+Both maps bake a sun shadow map at load time. Nearby operators use jointed arms and legs with curved surface lighting. The renderer switches to simplified meshes at a distance, sooner on Low. Try the Run and Reload animations in Operators to inspect each model.
 
 ## Play
 
@@ -45,10 +51,14 @@ Press **B** near spawn in the first 20 seconds. Hover over a weapon to see its s
 - `src/render.js` contains the WebGL and CPU renderers and procedural textures.
 - `src/port.js` builds both maps and their collision geometry.
 - `src/models.js` draws character and first-person weapon models.
-- `src/kite.js` and `src/slate.js` build the animated operator models. The viewer in `operators.html` uses the same geometry as a match.
+- `src/kite.js` and `src/slate.js` build the animated operator models. The viewer in `operators.html` displays the close-up rigs.
 - `src/buy.js` and `src/buy.css` provide the radial armory and inventory.
 - `art/` holds the full-resolution character sheets. The viewer loads smaller WebP files from `assets/`.
 - `src/hud.js` renders the radar, score, crosshair and status indicators.
 - `assets/` contains the original generated title art and locally hosted fonts with their licenses.
 
-Run `node tests/match.cjs`, `node tests/operators.cjs` and `node tests/armory.cjs` to check match logic, model geometry and purchasing.
+Run the checks with Node.js from the repository root. These cover movement, reloads, match logic, purchasing, animated geometry and startup recovery.
+
+```sh
+for test in tests/*.cjs; do node "$test" || exit 1; done
+```

@@ -3,21 +3,29 @@ function isSlate(u){return !!u && !isKite(u)}
 const slateRings={};
 function drawSlate(m,u,pose,range,mode='match'){
  const raised=mode==='stretch',relaxed=raised||mode==='idle';
- const detail=relaxed||u.preview||range<=6&&gl&&settings.quality>0;
- const tiny=!detail&&(range>14||!gl||settings.quality===0),n=detail?12:tiny?6:8;
- const ink=0x161619,black=0x242429,steel=0x58585a,cloth=0x57585b,fabric=0x494b50,
-       vest=0x68686a,web=0x333337,skin=0xc49480,glove=0x383a40,trim=0x8c8c8c;
+ const detail=relaxed||u.preview;
+ const far=!detail&&range>(!gl||settings.quality===0?5:10);
+ const close=gl&&settings.quality>0&&range<4.5;
+ const tiny=!detail&&!close,n=detail?10:tiny?5:7;
+ const ink=0x161619,black=0x242429,steel=0x58585a,cloth=0x4c545f,fabric=0x424954,
+       vest=0x66717a,web=0x30333c,skin=0xc49480,glove=0x383a40,trim=0x8c8c8c;
  const clock=G.clock||0, gait=relaxed?0:pose.gait||0, phase=pose.stride||0;
  const duck=relaxed?0:u.duck||0, step=sin(phase)*gait, cant=pose.cant||0;
+ const travel=pose.moveZ??1, slide=pose.moveX??0;
+ const combat=relaxed?0:1,breath=sin(clock*2.55+(u.index||0)*1.36);
+ const twist=step*travel*.064-combat*.044;
+ const weight=combat*(1-gait)*.024+step*.026;
  const bob=.003*sin(clock*2.6)+.021*gait*cos(phase*2);
- const drop=.51*duck+bob,lean=.05*cant+.016*step, forward=.085*duck+.038*gait;
+ const drop=.51*duck+bob+.038*combat*(1-duck),
+       lean=.066*cant+weight,forward=.099*duck+.047*gait+combat*(.045+.004*breath);
  const kick=clamp((u.flash||0)/.065,0,1),reload=u.load>0&&u.total?sin(Math.PI*u.load/u.total):0;
  const mix=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)];
  const plus=(p,x,y,z)=>[p[0]+x,p[1]+y,p[2]+z];
- function rod(a,b,r,c,r2=r,sides=detail?8:5){m.rod(a,b,r,c,tiny?4:sides,r2)}
+ function rod(a,b,r,c,r2=r,sides=detail?8:5){m.rod(a,b,r,c,tiny?4:detail?sides:min(sides,5),r2)}
  // Build a continuous garment or body part from elliptical cross sections.
  // Each section is [height, half width, half depth, x, z, material to next ring, slope].
  function loft(rows,color,count=n){
+  if(!detail)count=min(count,n);
   let table=slateRings[count];
   if(!table){
    table=slateRings[count]=[];
@@ -34,7 +42,8 @@ function drawSlate(m,u,pose,range,mode='match'){
     ring.push([x+q[1]*a[0],q[0]+(q[6]||0)*a[0],z+q[2]*a[1]]);
     if(j&&prev){
      const light=a[2]+clamp((p[1]-q[1])*.95,-.11,.15);
-     m.quad(prev[j-1],prev[j],ring[j],ring[j-1],p[5]||color,0,light,1.03)
+     m.quad(prev[j-1],prev[j],ring[j],ring[j-1],p[5]||color,0,gl ? .94+(light-.9)*.42 : light,1.03);
+     if(gl)m.curve(table[j-1],a)
     }
    }
    prev=ring
@@ -52,22 +61,19 @@ function drawSlate(m,u,pose,range,mode='match'){
   m.quad(B,C,H,F,c,0,.79);m.quad(A,B,F,E,c,0,1.17);m.quad(C,D,I,H,c,0,.59)
  }
  const origin=(x,y,z)=>m.locate(u.x+x*cos(u.yaw)+z*sin(u.yaw),u.y+y,u.z+z*cos(u.yaw)-x*sin(u.yaw),u.yaw);
+ if(far)return drawDistant(m,u,pose,false);
  origin(0,0,0);
- if(!u.preview&&!relaxed){
-  for(let j=0;j<10;j++){
-   let a=TAU*j/10,b=TAU*(j+1)/10;
-   m.tri([0,.011,0],[.36*cos(a),.011,.259*sin(a)],[.36*cos(b),.011,.259*sin(b)],0x746353)
-  }
- }
- const hipX=lean*.48,hipZ=-duck*.12;
+ if(!relaxed)groundShadow(u,pose);
+ const hipX=lean*.37-.021*step,hipZ=-duck*.12-.047*combat;
  for(let s of [-1,1]){
-  const k=s*step*.26,lift=max(0,s*cos(phase))*.143*gait;
-  const foot=s*(raised?.173:.157)+k*cant*.39,toe=k-s*(raised?.087:.038);
+  const leg=footCycle(s,phase,gait,duck,travel,slide);
+  const k=relaxed?0:leg.z,lift=leg.lift;
+  const foot=relaxed?s*(raised?.173:.157):leg.lateral,toe=relaxed?-s*(raised?.087:.038):k;
   const hip=[s*.098+hipX,.931-drop,hipZ],ankle=[foot,.14+lift,toe];
-  const knee=[lerp(foot,hip[0],.47)+s*.066*duck,.523-drop*.41+lift*.47,.035+k*.51+duck*.272+lift*.55];
+  const knee=[lerp(foot,hip[0],.47)+s*.066*duck,.523-drop*.41+lift*.47,.035+k*.51+duck*.272+lift*.38+combat*leg.bend];
   const row=(p,rx,rz,col,t)=>[p[1],rx,rz,p[0],p[2],col,t];
   // Reinforced combat boots and crossed laces.
-  m.locate(u.x+foot*cos(u.yaw)+toe*sin(u.yaw),u.y+lift,u.z+toe*cos(u.yaw)-foot*sin(u.yaw),u.yaw+(raised&&s>0?.78:s*.16));
+  m.locate(u.x+foot*cos(u.yaw)+toe*sin(u.yaw),u.y+lift,u.z+toe*cos(u.yaw)-foot*sin(u.yaw),u.yaw+(raised&&s>0?.78:relaxed?s*.16:leg.turn));
   loft([[.006,.078,.155,0,.056,ink],[.028,.083,.157,0,.056,web],
    [.039,.081,.155,0,.056],[.076,.077,.141,0,.051],[.099,.073,.106,0,.026],
    [.155,.065,.082],[.21,.068,.084]],black,tiny?6:8);
@@ -172,7 +178,7 @@ function drawSlate(m,u,pose,range,mode='match'){
   let temple=[s*.094,1.635,.036],edge=[s*.067,1.504,.05],
     nose=[0,1.619,.138],chin=[0,1.471,.115],cheek=[s*.065,1.596,.096];
   m.quad(temple,edge,chin,cheek,web,0,.87);
-  m.quad(cheek,chin,nose,[s*.051,1.624,.106],s<0?0x454548:0x39393e);
+  m.quad(cheek,chin,nose,[s*.051,1.624,.106],s<0?0x475264:0x39404d);
   m.tri(temple,cheek,[s*.051,1.624,.106],steel);
   m.tri([0,1.644,.121],nose,[s*.051,1.624,.106],ink);
   m.tri(cheek,plus(cheek,-s*.014,.008,.011),plus(chin,s*.007,.037,.008),black);
@@ -188,7 +194,7 @@ function drawSlate(m,u,pose,range,mode='match'){
  }
  // Asymmetrical swept crest with broad, separated planes of silver hair.
  loft([[1.57,.063,.038,0,-.054],[1.642,.106,.094,0,-.016],[1.702,.104,.111,0,-.009],
-  [1.753,.081,.087,-.018,-.008],[1.779,0,0,-.027,-.008]],0x777679);
+  [1.753,.081,.087,-.018,-.008],[1.779,0,0,-.027,-.008]],0x737884);
  function tuft(a,b,c,w,c1){
   const l=plus(b,0,-w,-w),r=plus(b,.008,w,w*.58),ridge=plus(b,-.003,.002,w);
   m.tri(a,l,ridge,c1,.74);m.tri(a,ridge,r,c1,1.09);
@@ -198,7 +204,7 @@ function drawSlate(m,u,pose,range,mode='match'){
  }
  for(let j=0;j<(tiny?3:6);j++){
   let z=.088-j*.034,y=1.701+.018*(j%3);
-  tuft([.095,y-.03,z*.7],[0,y+.023,z],[-.153+.026*(j%3),y+.082+.009*sin(j*7),z-.072],.03,j%2?0x909092:0x858486)
+  tuft([.095,y-.03,z*.7],[0,y+.023,z],[-.153+.026*(j%3),y+.082+.009*sin(j*7),z-.072],.03,j%2?0xb3b4b5:0x999ca5)
  }
  for(let s of [-1,1]){
   if(!tiny){
@@ -220,17 +226,17 @@ function drawSlate(m,u,pose,range,mode='match'){
   if(!tiny){
    rod(plus(p,0,0,.05),plus(p,0,0,.053),.036,steel,.036,10);
    rod(plus(p,0,0,.054),plus(p,0,0,.057),.031,black,.031,10);
-   m.tri(plus(p,.023,.012,.058),plus(p,.001,.026,.058),plus(p,-.02,-.008,.058),0x5a5c60);
+   m.tri(plus(p,.023,.012,.058),plus(p,.001,.026,.058),plus(p,-.02,-.008,.058),0x5f93a8);
    m.box(s*.11,1.666,.007,.015,.057,.042,web)
   }
  }
  origin(lean,-drop,forward);
  const id=u.inv?.[u.slot]?.id??0,knife=id===5,pistol=id===4;
- let pitch=clamp(u.pitch||0,-.77,.77)+kick*.09-reload*.57;
- function gun(x,y,z){return [.091+x-.062*reload*z,1.388+y*cos(pitch)+z*sin(pitch)-.057*reload,
-    .046+z*cos(pitch)-y*sin(pitch)-kick*.039]}
+ let pitch=clamp(u.pitch||0,-.77,.77)+kick*.086-reload*.49+.024*gait*cos(phase*2)-gait*.125+.007*breath;
+ function gun(x,y,z){return [.091+x-.062*reload*z+twist*z*.25,1.423+y*cos(pitch)+z*sin(pitch)-.066*reload-.043*gait+.004*breath,
+    .033+z*cos(pitch)-y*sin(pitch)-kick*.039]}
  for(let s of [-1,1]){
-  let shoulder=[s*.189,1.392,.006],elbow,wrist,palm,fingers;
+  let shoulder=[s*.189,1.392,.006+s*twist],elbow,wrist,palm,fingers;
   if(raised&&s>0){
    elbow=[.305,1.226,.078];wrist=[.422,1.421,.151];
    palm=[.451,1.482,.177];fingers=plus(palm,.022,.055,.009)
@@ -243,6 +249,7 @@ function drawSlate(m,u,pose,range,mode='match'){
      near?.235:knife?.259:pistol?.256:.455-.116*reload);
    wrist=plus(palm,s*.024,-.03,-.064);
    elbow=near?[.261,1.164+pitch*.141,.077]:[-.235,1.176+pitch*.18,knife?.11:pistol?.16:.224];
+   elbow=bentArm(shoulder,wrist,elbow,.294,.249);
    fingers=plus(palm,-s*.032,.012,.036)
   }
   // Rolled sleeves and the white angular insignia on the left arm.
@@ -309,9 +316,28 @@ function drawSlate(m,u,pose,range,mode='match'){
    else{
     beam(0,-.022,.008,.189,.064,.098,black);
     beam(0,0,.158,.442,.073,.107,ink);
-    beam(0,.055,.176,.432,.064,.019,0x54535a);
-    beam(0,.002,.409,length*.722,.062,.063,id===0?0x774b34:web);
-    if(id!==3)bar(gun(0,-.032,.335),gun(0,-.194-reload*.114,.374),.074,.055,web,true);
+    beam(0,.055,.176,.432,.064,.019,0x55616f);
+    if(!tiny){
+     for(let s of [-1,1]){
+      beam(.037*s,.003,.203,.331,.008,.033,0x485364);
+      beam(.039*s,.012,.174,.193,.01,.051,0xe9a43b)
+     }
+    }
+    rod(gun(0,.002,.412),gun(0,.002,length*.72),.044,id===3?0x885538:web,.033,6);
+    if(!tiny){
+     for(let j=0;j<3;j++)rod(gun(0,0,.437+j*.023),gun(0,0,.446+j*.023),.046,ink,.045,6);
+     if(id<2){
+      beam(0,.077,.222,.31,.052,.039,web);
+      rod(gun(0,.104,.237),gun(0,.104,.301),.041,ink,.039);
+      rod(gun(0,.104,.299),gun(0,.104,.306),.031,0x417988)
+     }
+     if(id===3)rod(gun(0,-.031,.437),gun(0,-.031,.839),.019,ink)
+    }
+    if(id!==3){
+     const a=gun(0,-.031-reload*.136,.335),b=gun(0,-.194-reload*.136,.377);
+     bar(a,b,.074,.055,web,true);
+     if(!tiny)bar(mix(a,b,.89),b,.082,.063,ink,true)
+    }
     if(id===2)rod(gun(0,.089,.118),gun(0,.089,.417),.042,black);
     rod(gun(0,0,length*.697),gun(0,0,length),.018,ink);
     rod(gun(0,0,length-.078),gun(0,0,length+.015),.024,web)
