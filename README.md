@@ -1,6 +1,6 @@
 # Breachline
 
-[**Play Breachline in your browser**](https://sunnytiwariz.github.io/game-fps-browser-based/) · [Slate](https://sunnytiwariz.github.io/game-fps-browser-based/operators.html?op=slate#model) · [Kite](https://sunnytiwariz.github.io/game-fps-browser-based/operators.html?op=kite#model)
+[**Play Breachline in your browser**](https://sunnytiwariz.github.io/game-fps-browser-based/?v=20261223-5) · [Slate](https://sunnytiwariz.github.io/game-fps-browser-based/operators.html?op=slate&view=portrait&v=20261223-5#model) · [Kite](https://sunnytiwariz.github.io/game-fps-browser-based/operators.html?op=kite&view=portrait&v=20261223-5#model)
 
 
 A first-person tactical game for one player and local bots. Everything runs in the browser. No build process, tracking, paid items, or external asset servers.
@@ -23,7 +23,7 @@ Both maps bake a sun shadow map at load time. Nearby operators use jointed arms 
 
 ## Play
 
-Open **Operators** to compare the artwork with the animated 3D models. Drag to rotate, use the wheel to zoom and try the different poses. Choose **Play as Slate** for Defenders or **Play as Kite** for Attackers. Both teams mix the two models. Your bot teammates include one of each in 3v3 and two of each in 5v5. Friendly names appear in blue. Both operators use the same movement and damage rules.
+Open **Operators** to compare the artwork with the animated 3D models. Drag to rotate, double-click to toggle the portrait view, or scroll to adjust the zoom. Choose **Play as Slate** for Defenders or **Play as Kite** for Attackers. Both teams mix the two models. Your bot teammates include one of each in 3v3 and two of each in 5v5. Friendly names appear in blue. Both operators use the same movement and damage rules.
 
 Press **B** near spawn in the first 20 seconds. Hover over a weapon to see its stats, then click to buy. On a touchscreen, tap to preview and confirm with **Buy**. Keys **1–5** buy directly while the wheel is open. Press **B** or **Escape** to resume.
 
@@ -51,6 +51,7 @@ Press **B** near spawn in the first 20 seconds. Hover over a weapon to see its s
 - `src/render.js` contains the WebGL and CPU renderers and procedural textures.
 - `src/port.js` builds both maps and their collision geometry.
 - `src/models.js` draws character and first-person weapon models.
+- `src/rig.js` controls the walk cycle, continuous arm meshes, contact shadows and distant models.
 - `src/kite.js` and `src/slate.js` build the animated operator models. The viewer in `operators.html` displays the close-up rigs.
 - `src/buy.js` and `src/buy.css` provide the radial armory and inventory.
 - `art/` holds the full-resolution character sheets. The viewer loads smaller WebP files from `assets/`.

@@ -6,9 +6,9 @@ function drawSlate(m,u,pose,range,mode='match'){
  const detail=relaxed||u.preview;
  const far=!detail&&range>(!gl||settings.quality===0?5:10);
  const close=gl&&settings.quality>0&&range<4.5;
- const tiny=!detail&&!close,n=detail?10:tiny?5:7;
- const ink=0x161619,black=0x242429,steel=0x58585a,cloth=0x4c545f,fabric=0x424954,
-       vest=0x66717a,web=0x30333c,skin=0xc49480,glove=0x383a40,trim=0x8c8c8c;
+ const tiny=!detail&&!close,n=detail?14:tiny?5:9;
+ const ink=0x161619,black=0x20232d,steel=0x626f7d,cloth=0x525b69,fabric=0x414c5b,
+       vest=0x71808b,web=0x303b4b,skin=0xc49480,glove=0x383a40,trim=0x9cabb6;
  const clock=G.clock||0, gait=relaxed?0:pose.gait||0, phase=pose.stride||0;
  const duck=relaxed?0:u.duck||0, step=sin(phase)*gait, cant=pose.cant||0;
  const travel=pose.moveZ??1, slide=pose.moveX??0;
@@ -25,13 +25,14 @@ function drawSlate(m,u,pose,range,mode='match'){
  // Build a continuous garment or body part from elliptical cross sections.
  // Each section is [height, half width, half depth, x, z, material to next ring, slope].
  function loft(rows,color,count=n){
+  const start=m.used;
   if(!detail)count=min(count,n);
   let table=slateRings[count];
   if(!table){
    table=slateRings[count]=[];
    for(let j=0;j<=count;j++){
     let a=j*TAU/count;
-    table.push([sin(a),cos(a),.902+.123*cos(a+.46)+.105*sin(a+.6)]);
+    table.push([sin(a),cos(a)]);
    }
   }
   let prev;
@@ -40,14 +41,11 @@ function drawSlate(m,u,pose,range,mode='match'){
    for(let j=0;j<=count;j++){
     let a=table[j];
     ring.push([x+q[1]*a[0],q[0]+(q[6]||0)*a[0],z+q[2]*a[1]]);
-    if(j&&prev){
-     const light=a[2]+clamp((p[1]-q[1])*.95,-.11,.15);
-     m.quad(prev[j-1],prev[j],ring[j],ring[j-1],p[5]||color,0,gl ? .94+(light-.9)*.42 : light,1.03);
-     if(gl)m.curve(table[j-1],a)
-    }
+    if(j&&prev)m.quad(prev[j-1],prev[j],ring[j],ring[j-1],p[5]||color,0,.98)
    }
    prev=ring
   }
+  m.smoothRings(start,count,rows.length)
  }
  // A prism along an arbitrary axis. Width stays perpendicular to the view of the detail.
  function bar(a,b,width,depth,c,side=false){
@@ -59,6 +57,23 @@ function drawSlate(m,u,pose,range,mode='match'){
         E=corner(a,-1,-1),F=corner(a,1,-1),H=corner(b,1,-1),I=corner(b,-1,-1);
   m.quad(A,B,C,D,c,0,1.02);m.quad(E,F,H,I,c,0,.84);m.quad(A,D,I,E,c,0,.65);
   m.quad(B,C,H,F,c,0,.79);m.quad(A,B,F,E,c,0,1.17);m.quad(C,D,I,H,c,0,.59)
+ }
+ // A padded pocket follows its attachment points. Beveled corners, a
+ // pitched face and a stitched edge keep the carrier readable in profile.
+ function pad(top,bottom,width,depth,color,back=false){
+  const side=back?-1:1,W=width*.5,D=depth*.5;
+  const rim=(pos,scale)=>{
+   const [x,y,z]=pos,w=W*scale,d=D*scale;
+   return [[-.94,.44],[-.67,.88],[0,1],[.67,.88],[.94,.44],[1,-.58],[.67,-1],[-.67,-1],[-1,-.58]].map(([a,b])=>[x+w*a,y,z+side*d*b])
+  };
+  const t=rim(top,.8),b=rim(bottom,.84),p=rim(mix(top,bottom,.13),1),q=rim(mix(top,bottom,.865),1);
+  for(let i=0;i<9;i++){
+   const j=(i+1)%9,light=[.87,.99,1,.79,.72,.77,.84,.73,.84][i];
+   m.quad(t[i],t[j],p[j],p[i],color,0,light*1.19);
+   m.quad(p[i],p[j],q[j],q[i],color,0,light,.81);
+   m.quad(q[i],q[j],b[j],b[i],color,0,light*.64);
+   if(i>0&&j){m.tri(t[0],t[i],t[j],color,1.08);m.tri(b[0],b[i],b[j],color,.68)}
+  }
  }
  const origin=(x,y,z)=>m.locate(u.x+x*cos(u.yaw)+z*sin(u.yaw),u.y+y,u.z+z*cos(u.yaw)-x*sin(u.yaw),u.yaw);
  if(far)return drawDistant(m,u,pose,false);
@@ -76,7 +91,7 @@ function drawSlate(m,u,pose,range,mode='match'){
   m.locate(u.x+foot*cos(u.yaw)+toe*sin(u.yaw),u.y+lift,u.z+toe*cos(u.yaw)-foot*sin(u.yaw),u.yaw+(raised&&s>0?.78:relaxed?s*.16:leg.turn));
   loft([[.006,.078,.155,0,.056,ink],[.028,.083,.157,0,.056,web],
    [.039,.081,.155,0,.056],[.076,.077,.141,0,.051],[.099,.073,.106,0,.026],
-   [.155,.065,.082],[.21,.068,.084]],black,tiny?6:8);
+   [.155,.065,.082],[.21,.068,.084]],black,tiny?6:12);
   if(!tiny){
    loft([[.037,.077,.061,0,.158],[.061,.072,.059,0,.157],[.078,.06,.049,0,.143],[.084,0,0,0,.133]],web,8);
    for(let j=0;j<3;j++){
@@ -90,9 +105,10 @@ function drawSlate(m,u,pose,range,mode='match'){
   const shin=mix(ankle,knee,.67),low=mix(ankle,knee,.156);
   loft([row(ankle,.068,.087,web),row(mix(ankle,knee,.061),.08,.091,fabric,s*.007),
     row(low,.084,.097,cloth,-s*.009),row(mix(low,shin,.14),.075,.086,fabric,s*.003),
-    row(shin,.076,.087,cloth),row(mix(shin,knee,.83),.086,.094,fabric,s*.016),
+    row(shin,.084,.091,cloth),row(mix(shin,knee,.59),.08,.088,fabric,-s*.011),
+    row(mix(shin,knee,.79),.089,.097,cloth,s*.012),row(mix(shin,knee,.83),.086,.094,fabric,s*.016),
     row(knee,.082,.098,cloth),row(mix(knee,hip,.16),.095,.11,fabric,-s*.012),
-    row(mix(knee,hip,.75),.104,.132,cloth),row(hip,.1,.124)],cloth,tiny?6:8);
+    row(mix(knee,hip,.48),.107,.122,cloth),row(mix(knee,hip,.82),.108,.127,cloth),row(hip,.1,.124)],cloth,tiny?6:12);
   const upper=mix(knee,hip,.59),lower=mix(knee,hip,.22);
   if(duck>.15){
    // Horizontal thighs need thickness along Y at the bottom of a crouch.
@@ -105,7 +121,12 @@ function drawSlate(m,u,pose,range,mode='match'){
     m.tri(plus(p,-sign*.066,.004,z-.027),plus(p,sign*.035,.023,z),plus(p,-sign*.037,.002,z),0x3c4045);
     m.tri(plus(p,sign*.065,-.013,-z+.016),plus(p,-sign*.031,.023,-z),plus(p,sign*.027,.002,-z),0x414549)
    }
-   bar(plus(upper,s*.058,.076*duck-.018,.092),plus(lower,s*.061,.039,.091),.11,.071,fabric);
+   if(s<0)pad(plus(upper,s*.058,.076*duck-.018,.092),plus(lower,s*.061,.039,.091),.113,.068,fabric);
+   const crest=plus(knee,0,.048,.081),tip=plus(knee,0,-.059,.075);
+   if(duck<.6){
+    pad(crest,tip,.121,.044,0x3c4757);
+    for(let t of [-1,1])m.tri(plus(crest,t*.037,-.024,.019),plus(tip,0,.041,.023),plus(crest,t*.037,-.034,.019),0x768596)
+   }
    bar(plus(upper,s*.001,-.005,.131),plus(upper,s*.113,-.037,.131),.043,.016,steel);
    m.box(upper[0]+s*.063,upper[1]-.036,upper[2]+.14,.016,.013,.006,ink)
   }
@@ -123,8 +144,9 @@ function drawSlate(m,u,pose,range,mode='match'){
  m.box(0,1.003,.136,.081,.06,.019,steel);
  m.box(0,1.003,.15,.066,.042,.013,ink);
  for(let s of [-1,1]){
-  m.box(s*.193,1.002,-.019,.067,.129,.156,web);
-  m.box(s*.193,1.033,-.018,.075,.046,.166,black);
+  if(tiny)m.box(s*.193,1.002,-.019,.067,.129,.156,web);
+  else pad([s*.189,1.06,-.02],[s*.201,.929,-.012],.078,.155,web);
+  m.box(s*.193,1.033,-.018,.077,.034,.153,black);
   if(detail)for(let j=1;j<4;j++){
    let a=s*j*.35;
    m.box(.184*sin(a),1.003,-.14*cos(a),.024,.072,.019,steel)
@@ -141,19 +163,41 @@ function drawSlate(m,u,pose,range,mode='match'){
    [1.46,.143,.105],[1.471,.067,.071]],black);
  loft([[1.054,.182,.145,bx*.88,bz*.9,web],[1.086,.189,.152,bx*.8,bz*.84],
    [1.285,.186,.157,bx*.36,bz*.36],[1.386,.176,.153],[1.419,.14,.126],[1.447,.115,.104]],vest);
- // Carrier panels, three flapped magazine pouches, webbing and twin shoulder straps.
- m.box(0,1.348,.142,.245,.114,.043,fabric);
- m.box(0,1.36,.168,.125,.038,.014,black);
- m.box(0,1.361,.178,.083,.009,.009,trim);
- m.box(0,1.253,-.144+bz*.43,.273,.31,.077,vest);
- m.box(0,1.334,-.185+bz*.43,.177,.071,.01,0x616163);
+ // The breastplate and the pack lean with the spine.
+ const high=[bx*.13,1.403,.143+bz*.13],low=[bx*.38,1.268,.158+bz*.38];
+ const packTop=[bx*.1,1.406,-.133+bz*.1],packEnd=[bx*.8,1.083,-.141+bz*.8];
+ if(tiny){
+  bar(high,low,.225,.042,web);bar(packTop,packEnd,.265,.063,vest)
+ }else{
+  pad(high,low,.252,.063,0x3b4656);pad(packTop,packEnd,.286,.088,0x505d6b,true);
+  const mark=(x,t,z=.033)=>plus(mix(high,low,t),x,0,z);
+  for(let s of [-1,1]){
+   m.quad(mark(s*.105,.33,.025),mark(s*.074,.21,.031),mark(s*.009,.57),mark(s*.018,.66),0x283140);
+   m.tri(mark(s*.062,.32,.037),mark(0,.63,.039),mark(0,.71,.039),0xa9bdc7);
+   m.tri(mark(s*.095,.71,.028),mark(s*.042,.87,.033),mark(s*.063,.74,.033),0x677b8b)
+  }
+  const patch=mix(packTop,packEnd,.19);
+  m.box(patch[0],patch[1],patch[2]-.044,.152,.044,.012,web);
+  m.box(patch[0],patch[1],patch[2]-.051,.075,.009,.006,trim);
+  for(let j=0;j<4;j++){
+   const a=mix(packTop,packEnd,.37+.147*j);
+   bar(plus(a,-.101,0,-.037),plus(a,.101,0,-.037),.023,.021,web);
+   for(let s of [-1,1])m.box(a[0]+.042*s,a[1],a[2]-.05,.016,.025,.009,0x5a6776)
+  }
+ }
  for(let i=-1;i<=1;i++){
-  let a=[i*.092+bx*.56,1.21,.174+bz*.52],b=[i*.092+bx*.83,1.069,.165+bz*.87];
-  bar(a,b,.083,.067,web);
-  if(!tiny){
-   bar(plus(a,0,.013,.022),plus(a,0,-.041,.036),.089,.028,steel);
-   m.box(a[0],a[1]-.043,a[2]+.05,.013,.026,.008,black);
-   m.tri([-.11,1.157+.047*i,-.185+bz*.43],[.058,1.171+.047*i,-.185+bz*.43],[-.053,1.159+.047*i,-.185+bz*.43],steel)
+  const recess=abs(i)*.016;
+  const a=[i*.095+bx*.52,1.246,.169+bz*.50-recess],b=[i*.094+bx*.83,1.066,.153+bz*.86-recess];
+  if(tiny)bar(a,b,.084,.069,web);
+  else{
+   pad(a,b,.089,.078,web);
+   const flap=mix(a,b,.35);
+   bar(plus(a,0,-.009,.028),plus(flap,0,.012,.041),.075,.02,0x536072);
+   bar(plus(flap,0,.015,.043),plus(flap,0,-.018,.043),.024,.012,ink);
+   m.box(flap[0],flap[1],flap[2]+.05,.016,.006,.004,i?trim:0xe7af56);
+   for(let s of [-1,1]){
+    m.tri(plus(flap,s*.028,.003,.038),plus(b,s*.027,.025,.032),plus(b,s*.033,.029,.03),0x687683)
+   }
   }
  }
  for(let s of [-1,1]){
@@ -161,6 +205,10 @@ function drawSlate(m,u,pose,range,mode='match'){
   bar(a,b,.062,.052,vest);bar(a,[s*.117,1.355,-.175],.062,.052,vest);
   if(!tiny){
    bar([s*.122,1.419,.106],[s*.116,1.393,.147],.069,.047,fabric);
+   for(let t of [.19,.5,.82]){
+    let v=mix(a,b,t);
+    bar(plus(v,-.03,.009,.01),plus(v,.03,.009,.01),.019,.049,t===.82?0xb1bdc3:0x475567)
+   }
    for(let j=0;j<2;j++){
     m.box(s*.171+bx*.58,1.112+j*.058,bz*.61,.054,.04,.198,web);
     m.box(s*.19+bx*.58,1.112+j*.058,bz*.61-.035,.032,.026,.033,trim)
@@ -168,66 +216,117 @@ function drawSlate(m,u,pose,range,mode='match'){
   }
  }
  rod([0,1.448,0],[0,1.572,0],.064,skin,.063);
- rod([0,1.423,0],[0,1.476,0],.098,ink,.081);
- // Sharply pleated mask. Each half extends from brow to a single chin ridge.
+ loft([[1.423,.104,.107,0,0,ink],[1.456,.108,.101,0,0,web,-.009],[1.47,.094,.095,0,0,0x232b36,.007],[1.49,.082,.086]],ink);
+ if(!tiny){
+  loft([[1.474,.095,.096,0,0,steel,.007],[1.481,.093,.092,0,0,web,.007],[1.486,.081,.083]],web);
+  m.box(0,1.449,.105,.036,.042,.014,web);
+  m.box(0,1.449,.115,.019,.012,.006,0xd5a35a)
+ }
+ // Segmented mask with an inset visor. The center ridge stands proud of
+ // the cheek panels, which wrap all the way around to the ear straps.
  const neckX=u.x+lean*cos(u.yaw)+(forward+.019)*sin(u.yaw);
  const neckZ=u.z+(forward+.019)*cos(u.yaw)-lean*sin(u.yaw);
- m.locate(neckX,u.y-drop,neckZ,u.yaw-(raised?.32:0));
- loft([[1.49,.054,.069],[1.54,.088,.086],[1.629,.096,.098],[1.691,.089,.094],[1.731,.061,.072]],web);
+ const glance=relaxed?.043*sin(clock*.89):-.025*step;
+ m.locate(neckX,u.y-drop,neckZ,u.yaw-(raised?.32:0)+glance);
+ loft([[1.49,.05,.059],[1.544,.083,.077],[1.622,.094,.092],[1.687,.094,.088],[1.734,.063,.068]],0x252c38);
+ const nose=[0,1.615,.134],point=[0,1.468,.113];
  for(let s of [-1,1]){
-  let temple=[s*.094,1.635,.036],edge=[s*.067,1.504,.05],
-    nose=[0,1.619,.138],chin=[0,1.471,.115],cheek=[s*.065,1.596,.096];
-  m.quad(temple,edge,chin,cheek,web,0,.87);
-  m.quad(cheek,chin,nose,[s*.051,1.624,.106],s<0?0x475264:0x39404d);
-  m.tri(temple,cheek,[s*.051,1.624,.106],steel);
-  m.tri([0,1.644,.121],nose,[s*.051,1.624,.106],ink);
-  m.tri(cheek,plus(cheek,-s*.014,.008,.011),plus(chin,s*.007,.037,.008),black);
-  m.tri(temple,[0,1.649,.126],nose,ink);
-  m.tri([s*.068,1.644,.099],[s*.016,1.635,.128],[s*.045,1.618,.121],ink);
-  m.tri([s*.063,1.642,.112],[s*.015,1.635,.132],[s*.042,1.622,.126],0xf9faf5);
+  const p=(x,y,z)=>[s*x,y,z];
+  const jaw=p(.069,1.51,.043),temple=p(.097,1.642,.018);
+  const corner=p(.081,1.621,.085),cheek=p(.056,1.59,.109);
+  const brow=p(.017,1.622,.127),peak=p(0,1.653,.115);
+  const fold=p(.028,1.5,.099),vent=p(.05,1.524,.079);
+  // Eye cutouts have a black recess, a bright lower rim and a brow shadow.
+  m.quad(temple,peak,nose,corner,0x101621);
+  m.tri(peak,p(.085,1.655,.084),temple,0x1d2330);
+  m.quad(brow,p(.073,1.638,.1),p(.057,1.618,.119),p(.034,1.612,.131),0xb6e6f5);
+  m.tri(brow,p(.073,1.638,.102),p(.036,1.616,.133),0xfffaff,1.4);
+  m.quad(temple,corner,vent,jaw,0x343d4d);
+  m.tri(jaw,fold,vent,0x222d3b);m.tri(fold,point,jaw,0x263141);
+  m.quad(nose,p(.032,1.604,.123),cheek,point,0x48576c);
+  m.tri(nose,point,p(.008,1.597,.135),0x798799);
+  m.tri(point,cheek,fold,0x354153);
+  m.quad(cheek,corner,vent,fold,0x3a4759);
+  m.tri(p(.032,1.604,.123),corner,cheek,0x627082);
+  m.tri(p(.032,1.604,.123),corner,p(.057,1.611,.118),0x1e2938);
+  m.tri(corner,p(.057,1.611,.118),p(.076,1.632,.099),0x576980);
+  m.tri(temple,corner,p(.076,1.632,.099),0x808da0);
   if(!tiny){
-   rod([s*.086,1.583,0],[s*.1,1.622,.013],.019,skin,.016);
-   bar([s*.097,1.635,0],[s*.117,1.662,.055],.017,.017,web);
-   m.tri([s*.049,1.619,.113],[s*.027,1.612,.128],[s*.055,1.534,.108],ink);
-   rod([s*.093,1.612,.021],[s*.099,1.633,-.072],.012,black)
+   m.tri(p(.06,1.611,.12),p(.043,1.602,.123),p(.036,1.55,.117),0x121a26);
+   m.tri(p(.062,1.603,.113),p(.056,1.597,.117),p(.045,1.562,.113),0x1b2736);
+   m.tri(p(.02,1.547,.123),p(.028,1.518,.114),p(.003,1.482,.116),0x374359);
+   m.tri(p(.068,1.623,.113),p(.079,1.638,.101),p(.042,1.637,.127),0x192334);
+   for(let j=0;j<3;j++){
+    const a=p(.084-j*.004,1.584-j*.012,.059),b=p(.072-j*.004,1.562-j*.012,.087);
+    m.tri(a,b,plus(a,0,-.008,0),ink)
+   }
+   rod(p(.087,1.575,.003),p(.099,1.62,.01),.018,skin,.018);
+   rod(p(.105,1.586,.016),p(.106,1.611,.019),.008,0x8e5a4f,.009);
+   bar(p(.091,1.62,.044),p(.107,1.65,.033),.028,.027,web);
+   bar(p(.086,1.587,.006),p(0,1.556,-.097),.017,.021,black);
+   bar(p(0,1.556,-.092),p(.032,1.504,-.151),.024,.014,web)
   }
  }
- // Asymmetrical swept crest with broad, separated planes of silver hair.
- loft([[1.57,.063,.038,0,-.054],[1.642,.106,.094,0,-.016],[1.702,.104,.111,0,-.009],
-  [1.753,.081,.087,-.018,-.008],[1.779,0,0,-.027,-.008]],0x737884);
- function tuft(a,b,c,w,c1){
-  const l=plus(b,0,-w,-w),r=plus(b,.008,w,w*.58),ridge=plus(b,-.003,.002,w);
-  m.tri(a,l,ridge,c1,.74);m.tri(a,ridge,r,c1,1.09);
-  m.tri(l,c,ridge,c1,.83);m.tri(ridge,c,r,c1,1.16);
-  m.tri(l,r,c,c1,.7);m.tri(a,r,l,c1,.82);
-  if(!tiny)m.tri(a,plus(a,0,.006,.005),c,web)
- }
- for(let j=0;j<(tiny?3:6);j++){
-  let z=.088-j*.034,y=1.701+.018*(j%3);
-  tuft([.095,y-.03,z*.7],[0,y+.023,z],[-.153+.026*(j%3),y+.082+.009*sin(j*7),z-.072],.03,j%2?0xb3b4b5:0x999ca5)
- }
- for(let s of [-1,1]){
-  if(!tiny){
-   tuft([s*.035,1.67,.074],[s*.061,1.748,.083],[s*.047-.077,1.792,.05],.024,0x949496);
-   tuft([s*.087,1.67,-.042],[s*.066,1.714,-.09],[s*.029-.066,1.753,-.136],.023,0x828287);
-   bar([s*.086,1.612,.012],[0,1.552,-.095],.016,.021,black);
-   bar([0,1.556,-.092],[s*.032,1.504,-.151],.024,.014,web)
+ // Swept, tapered locks with a curved spine and a split specular edge.
+ loft([[1.56,.06,.047,0,-.049],[1.631,.094,.095,0,-.014,0x4b5666],[1.679,.107,.106,0,-.011,0x6f7e91],
+  [1.727,.101,.105,-.005,-.011,0x9eacbb],[1.758,.073,.079,-.018,-.022],[1.772,0,0,-.034,-.038]],0x939fae);
+ function lock(a,b,c,w,col){
+  const start=m.used,count=tiny?2:detail?6:3;
+  let l=a,r=a,h=a,back=a;
+  for(let j=1;j<=count;j++){
+   const t=j/count,mid=mix(mix(a,b,t),mix(b,c,t),t),f=w*sin(Math.PI*Math.pow(t,.69));
+   const L=plus(mid,-f,-f*.47,-f*.26),R=plus(mid,f,f*.47,f*.26);
+   const H=plus(mid,0,f*.25,f*.63),B=plus(mid,0,-f*.37,-f*.59);
+   const tone=.66+.54*t;
+   m.quad(l,h,H,L,col,0,tone*.88);
+   m.quad(h,r,R,H,col,0,tone*1.11);
+   m.quad(r,back,B,R,col,0,tone*.91);
+   m.quad(back,l,L,B,col,0,tone*.73);
+   l=L;r=R;h=H;back=B
   }
-  tuft([s*.097,1.626,-.032],[s*.1,1.65,-.071],[s*.094,1.657,-.133],.017,0x636366);
-  if(!tiny)tuft([s*.077,1.635,-.034],[s*.092,1.6,-.06],[s*.079,1.55,-.094],.014,0x666569)
+  if(!tiny)m.smoothRings(start,4,count+1)
  }
- // Goggles sit above the luminous eyes, with reflective dual lenses and a rear clasp.
- loft([[1.644,.114,.112,0,-.012],[1.688,.113,.117,0,-.012]],ink);
- m.box(0,1.668,.111,.162,.028,.026,black);
- if(!tiny)m.box(0,1.666,-.122,.057,.052,.023,web);
+ for(let i=0;i<(tiny?4:7);i++){
+  const x=.102-i*.029,z=.071-.005*i,y=1.654+.014*sin(i*.76);
+  lock([x,y,z],[x-.005,1.742+.034*sin(i*.81),.121-i*.013],
+   [x-.098-.019*cos(i*2),1.795+.027*sin(i*2.4),-.065-i*.006],.034,i%2?0xbac6ce:0x99aabe);
+ }
  for(let s of [-1,1]){
-  let p=[s*.049,1.68,.088];
-  rod(p,plus(p,0,0,.05),.043,ink,.038,10);
+  const tuft=(j,y,z,w,c)=>lock([s*.07,1.627+j*.022,z],[s*.132,1.686+j*.019,z-.039],[s*w,y,z-.153],.033,c);
+  tuft(0,1.682,.008,.104,0x6b7d90);
+  tuft(2,1.746,.032,.131,0x899bae);
   if(!tiny){
-   rod(plus(p,0,0,.05),plus(p,0,0,.053),.036,steel,.036,10);
-   rod(plus(p,0,0,.054),plus(p,0,0,.057),.031,black,.031,10);
-   m.tri(plus(p,.023,.012,.058),plus(p,.001,.026,.058),plus(p,-.02,-.008,.058),0x5f93a8);
-   m.box(s*.11,1.666,.007,.015,.057,.042,web)
+   tuft(3,1.789,.046,.105,0xa5b4c9);
+   tuft(1,1.71,-.018,.078,0x8495ac);
+   lock([.03*s,1.65,-.064],[.045*s,1.72,-.153],[.014*s-.047,1.767,-.182],.054,0x899db1);
+   lock([s*.057,1.702,-.043],[s*.04,1.764,-.109],[s*.005-.068,1.808,-.146],.042,0xa9b7ca)
+  }
+ }
+ // Recessed convex lenses, canted outwards with concentric seals and a
+ // short sky reflection. All layers follow the local head orientation.
+ loft([[1.645,.112,.114,0,-.011,ink],[1.654,.115,.117,0,-.011,web],[1.686,.115,.117,0,-.011,ink],[1.692,.113,.114,0,-.011]],ink);
+ m.box(0,1.672,.109,.146,.022,.034,0x253143);
+ if(!tiny)m.box(0,1.666,-.132,.057,.047,.023,web);
+ for(let s of [-1,1]){
+  const lens=(x,y,z)=>[s*(.054+x+.32*z),1.68+y,.114+z-.32*x];
+  const sides=tiny?6:detail?24:12;
+  const ring=(angle,r,z)=>lens(cos(angle)*r,sin(angle)*r,z);
+  const bevel=tiny?[[.042,-.034,ink],[.042,.019,steel],[.033,.022,0x2d6078],[0,.027]] :
+    [[.039,-.04,black],[.044,-.02,ink],[.043,.011,0x354154],[.039,.019,0x697c89],[.035,.019,ink],[.031,.016,0x132737],[.024,.022,0x244457],[0,.026]];
+  const lensStart=m.used;
+  for(let j=1;j<bevel.length;j++){
+   const [a,b,col]=bevel[j-1],[c,d]=bevel[j];
+   for(let k=0;k<sides;k++){
+    const t=k*TAU/sides,v=(k+1)*TAU/sides;
+    m.quad(ring(t,a,b),ring(v,a,b),ring(v,c,d),ring(t,c,d),col,0,.94+.26*sin(t))
+   }
+  }
+  if(!tiny){
+   m.smoothRings(lensStart,sides,bevel.length);
+   m.quad(lens(-.023,.008,.024),lens(-.011,.023,.024),lens(.016,.013,.027),lens(.023,-.007,.024),0x5093ab);
+   m.tri(lens(-.021,.012,.026),lens(-.009,.023,.026),lens(.005,.017,.028),0xc3f2fa);
+   m.box(s*.11,1.667,.032,.024,.049,.039,steel);
+   m.box(s*.112,1.667,.032,.026,.035,.023,ink)
   }
  }
  origin(lean,-drop,forward);
@@ -253,13 +352,8 @@ function drawSlate(m,u,pose,range,mode='match'){
    fingers=plus(palm,-s*.032,.012,.036)
   }
   // Rolled sleeves and the white angular insignia on the left arm.
-  let hem=mix(shoulder,elbow,.72);
-  rod(plus(shoulder,0,.021,0),hem,.079,black,.067);
-  rod(mix(shoulder,elbow,.66),hem,.071,ink,.072);
-  rod(plus(shoulder,0,.054,0),plus(shoulder,0,.004,0),.048,black,.078);
-  rod(plus(shoulder,-s*.052,.041,0),plus(shoulder,s*.01,.02,0),.047,black,.061);
   if(s<0){
-   let p=plus(mix(shoulder,elbow,.39),-.021,0,.073);
+   let p=plus(mix(shoulder,elbow,.39),-.021,0,.084);
    rod(plus(p,0,0,-.021),p,.058,ink,.057,10);
    const mark=(x,y)=>plus(p,x,y,.003);
    if(detail)for(let j=0;j<16;j++){
@@ -271,22 +365,7 @@ function drawSlate(m,u,pose,range,mode='match'){
     m.tri(mark(0,.055),mark(t*.004,-.027),mark(t*.019,-.011),0xf4f4f4)
    }
   }
-  rod(mix(shoulder,elbow,.65),plus(elbow,0,-.012,0),.058,skin,.041);
-  const muscle=mix(elbow,wrist,.31);
-  rod(plus(elbow,0,.009,0),muscle,.044,skin,.053);rod(muscle,wrist,.053,skin,.032);
-  rod(mix(elbow,wrist,.88),wrist,.041,black,.044);
-  rod(wrist,palm,.043,glove,.047);
-  rod(palm,fingers,.046,glove,.037);
-  if(detail){
-   rod(plus(wrist,0,0,.024),plus(wrist,0,0,.047),.029,ink,.028);
-   rod(plus(wrist,0,0,.047),plus(wrist,0,0,.048),.021,steel);
-   for(let j=-1.5;j<2;j++){
-    let p=plus(palm,j*.018,0,.028),q=plus(fingers,j*.018,0,.025);
-    rod(p,mix(p,q,.58),.01,steel,.009,5);rod(mix(p,q,.58),q,.01,skin,.009,5)
-   }
-   rod(plus(wrist,0,0,.025),plus(palm,-s*.043,0,.031),.018,glove,.014,6);
-   m.tri(plus(elbow,-s*.029,.028,.038),plus(muscle,s*.011,.016,.053),plus(muscle,-s*.015,-.023,.052),0x946554)
-  }
+  operatorArm(m,shoulder,elbow,wrist,palm,fingers,s,false,detail,tiny,!relaxed)
  }
  if(raised){
   const p=[.454,1.5,.17];

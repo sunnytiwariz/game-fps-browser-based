@@ -3,7 +3,7 @@ const settings={quality:2};
 const ui=id=>document.getElementById(id);
 const model={preview:true,x:0,y:0,z:0,yaw:Math.PI,pitch:0,duck:0,flash:0,load:0,
  total:guns[0].reload,slot:0,inv:[{id:0}],team:1,index:0};
-let angle=0,scaleFactor=1,poseName='ready',drag=null,poseStart=0,tickId=0,lastFrame=0;
+let angle=0,scaleFactor=1,targetScale=1,poseName='ready',drag=null,poseStart=0,tickId=0,lastFrame=0;
 function fitBoard(){
  if(screen3d.hidden)return;
  const {width,height}=ui('board').getBoundingClientRect();
@@ -37,8 +37,10 @@ function drawFrame(time){
  const crouch=poseName==='duck'?1:0;
  model.duck=lerp(model.duck,crouch,1-Math.exp(-16*dt));
  model.load=poseName==='reload'?max(0,model.total-t%(model.total+.5)):0;
+ scaleFactor=lerp(scaleFactor,targetScale,1-Math.exp(-16*dt));
  const height=(stretch?2.29:2.19)*max(1,.94*H/W)/scaleFactor;
- const center=(stretch?.95:.89)-model.duck*.24+min(1,scaleFactor-1)*.49;
+ const portrait=clamp((1-1/scaleFactor)/.75,0,1);
+ const center=lerp(stretch?.95:.89,stretch?1.59:1.569,portrait)-model.duck*lerp(.24,.49,portrait);
  beginView({x:0,y:center,z:-4.9,yaw:0,pitch:0},2*Math.atan(height/9.8));
  if(!gl)new Uint32Array(pixels.data.buffer).fill(0xffd6dbe4);
  // A shallow segmented turntable gives the boots a visible ground plane.
@@ -92,7 +94,7 @@ function selectOperator(kite){
  ui('angles').alt=kite?'Kite stretching, in profile and from behind':'Slate in his signature pose, in profile and from behind';
  ui('fullArt').href=kite?'art/kite-turnaround.png':'art/slate-color.png';
  ui('poses').firstElementChild.textContent=kite?'Stretch':'Pistol';
- angle=.47;scaleFactor=1
+ angle=targetScale>2.5?.27:.47
 }
 function syncURL(){
  const op=model.team?'kite':'slate';
@@ -107,10 +109,11 @@ ui('poses').onclick=e=>{
  poseName=next;poseStart=performance.now();
  for(const b of ui('poses').children)b.setAttribute('aria-pressed',String(b===e.target))
 };
-function magnify(d){scaleFactor=clamp(scaleFactor+d,1,2.4)}
+function magnify(d){targetScale=clamp(targetScale+d,1,4)}
+screen3d.ondblclick=()=>{targetScale=targetScale>2.5?1:4};
 ui('plus').onclick=()=>magnify(.25);
 ui('minus').onclick=()=>magnify(-.25);
-ui('reset').onclick=()=>{angle=0;scaleFactor=1};
+ui('reset').onclick=()=>{angle=0;targetScale=1};
 screen3d.onpointerdown=e=>{
  if(!e.isPrimary)return;
  drag={start:e.clientX,from:angle};screen3d.setPointerCapture(e.pointerId)
@@ -130,5 +133,11 @@ addEventListener('keydown',e=>{
  if(e.key==='0')ui('reset').click()
 });
 new ResizeObserver(fitBoard).observe(ui('board'));
-selectOperator(new URLSearchParams(location.search).get('op')==='kite');
+const options=new URLSearchParams(location.search);
+if(options.get('view')==='portrait'){
+ scaleFactor=targetScale=4;
+ poseName='idle';
+ for(const b of ui('poses').children||[])b.setAttribute('aria-pressed',String(b.dataset.pose==='idle'))
+}
+selectOperator(options.get('op')==='kite');
 selectView(location.hash==='#model');

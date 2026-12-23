@@ -4,7 +4,7 @@ const TAU=2*Math.PI, sin=Math.sin, cos=Math.cos, abs=Math.abs, min=Math.min, max
 function randomSequence(n){return ()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)}
 const paint=randomSequence(82);
 const screen3d=document.getElementById("scene"), overlay=document.getElementById("hud"), hud=overlay.getContext("2d");
-const ctxOptions={alpha:false,antialias:false,powerPreference:"high-performance"};
+const ctxOptions={alpha:false,antialias:!!screen3d.hasAttribute?.("data-studio"),powerPreference:"high-performance"};
 const useCPU=typeof location!=='undefined'&&new URLSearchParams(location.search).get('renderer')==='cpu';
 const gl=useCPU?null:screen3d.getContext("webgl",ctxOptions), soft=gl?null:screen3d.getContext("2d");
 let cachedView,storedPixels,storedDepth,contacts;
@@ -160,13 +160,21 @@ function setupGL(){
  function add(kind,s){let sh=gl.createShader(kind);gl.shaderSource(sh,s);gl.compileShader(sh); if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh)); gl.attachShader(p,sh)}
  add(gl.VERTEX_SHADER,`
  attribute vec3 aPos,aCol; attribute vec2 aUV; uniform vec3 cam; uniform mat3 view; uniform vec2 scale;
- varying vec3 tint;varying vec2 uv;varying vec3 xyz;
- void main(){vec3 v=view*(aPos-cam);gl_Position=vec4(v.xy*scale,v.z*1.00045-0.082,v.z);uv=aUV;tint=aCol;xyz=aPos;}
+ varying vec3 tint;varying vec2 uv;varying vec3 xyz;varying vec3 rigNormal;
+ void main(){vec3 v=view*(aPos-cam);gl_Position=vec4(v.xy*scale,v.z*1.00045-0.082,v.z);uv=aUV;tint=aCol;xyz=aPos;
+  rigNormal=vec3(0.);
+  if(aUV.x>4.5){
+   vec2 q=aUV-vec2(6.,0.);
+   vec3 n=vec3(q,1.-abs(q.x)-abs(q.y));
+   n.xy-=clamp(-n.z,0.,1.)*mix(vec2(-1.),vec2(1.),step(vec2(0.),n.xy));
+   rigNormal=normalize(n);
+  }
+ }
  `);
  const derivatives=gl.getExtension('OES_standard_derivatives');
  add(gl.FRAGMENT_SHADER,(derivatives?'#extension GL_OES_standard_derivatives : enable\n#define SURFACE_LIGHT\n':'')+`
  precision highp float;
- varying vec3 tint;varying vec2 uv;varying vec3 xyz;
+ varying vec3 tint;varying vec2 uv;varying vec3 xyz;varying vec3 rigNormal;
  uniform sampler2D tex,shade;uniform vec3 cam;uniform float outdoor;
  float shadeAt(vec2 st,float y){
   return smoothstep(.085,.25,texture2D(shade,st).r*17.-y);
@@ -178,7 +186,7 @@ function setupGL(){
    gl_FragColor=vec4(.07,.105,.15,tint.r*feather);
    return;
   }
-  bool smoothMesh=uv.x>1.5;
+  bool smoothMesh=uv.x>4.5;
   vec3 rgb=tint*texture2D(tex,smoothMesh?vec2(.125):uv).rgb;
   if(xyz.y>62.99 || (uv.y>.75 && uv.x>.25 && uv.x<.5)){gl_FragColor=vec4(rgb,1.);return;}
   bool hand=outdoor<.5;
@@ -190,27 +198,32 @@ function setupGL(){
    n*=inversesqrt(max(dot(n,n),1.e-21));
    vec3 viewDir=normalize(toEye);
    n*=sign(dot(n,viewDir));
-   // The untextured rig carries its radial vertex normal in the UV pair.
-   // Preserve the slope of each face at cuffs and folds.
+   // Smooth character surfaces carry world-space normals, while rigid
+   // armor, the stage and the map retain their geometric face normals.
    if(smoothMesh){
-    vec2 radial=uv-vec2(3.,0.);
-    vec3 curving=vec3(radial.x*length(n.xz),n.y,radial.y*length(n.xz));
-    n=normalize(mix(n,curving,.78));
+    vec3 normal=rigNormal*inversesqrt(max(dot(rigNormal,rigNormal),1.e-12));
+    n=dot(normal,viewDir)<0. ? -normal : normal;
    }
    vec3 light=normalize(vec3(-.83,1.,-.54));
    float diffuse=max(0.,dot(n,light));
    float edge=1.-max(0.,dot(n,viewDir));
    if(actor||hand){
     float gloss=max(0.,dot(n,normalize(light+viewDir)));
-    bool skin=rgb.r>rgb.g*1.17 && rgb.g>.3 && rgb.b>rgb.g*.68;
-    vec3 shadowTint=skin?vec3(.90,.80,.81):vec3(.80,.86,.96);
-    vec3 sunTint=vec3(1.23,1.19,1.14);
-    rgb*=mix(shadowTint,sunTint,smoothstep(-.26,.87,dot(n,light)))+.08*n.y;
-    rgb+=vec3(.46,.72,1.)*edge*edge*(hand ? .081 : .128);
-    rgb+=vec3(1.,.9,.74)*pow(gloss,24.)*(skin ? .036 : (hand ? .24 : .078));
+    bool skin=rgb.r>rgb.g*1.17 && rgb.g>.29 && rgb.b>rgb.g*.68;
+    bool fabric=uv.x>4.5 && !skin;
+    vec3 shadowTint=skin?vec3(.84,.71,.73):vec3(.70,.79,.93);
+    vec3 sunTint=vec3(1.25,1.21,1.16);
+    float wrap=dot(n,light);
+    float key=skin?smoothstep(-.51,.92,wrap):smoothstep(-.24,.88,wrap);
+    rgb*=mix(shadowTint,sunTint,key)+.07*n.y;
+    if(skin)rgb+=vec3(.046,.011,.008)*max(0.,1.-abs(wrap*2.6));
+    rgb+=vec3(.46,.72,1.)*edge*edge*(hand ? .081 : .106);
+    rgb+=vec3(1.,.9,.74)*pow(gloss,skin?19.:30.)*(skin ? .051 : (hand ? .24 : (fabric ? .048 : .115)));
     if(actor){
      float rim=max(0.,dot(n,normalize(vec3(.84,.64,.34))));
-     rgb+=vec3(.91,.76,.55)*rim*rim*edge*.25;
+     rgb+=vec3(.98,.77,.50)*rim*rim*edge*.43;
+     float bounce=max(0.,dot(n,vec3(-.63,-.32,.69)));
+     rgb+=vec3(.19,.35,.51)*bounce*bounce*edge*.39;
     }
    }else{
     rgb*=.89+.19*diffuse+.055*n.y;
@@ -273,15 +286,51 @@ class Batch{
   }else{arr[i]=p[0];arr[i+1]=p[1];arr[i+2]=p[2]}
   arr[i+3]=r;arr[i+4]=g;arr[i+5]=b;arr[i+6]=u;arr[i+7]=v;this.used=i+8
  }
- // Only the curved surfaces on the operators need interpolated normals.
- // UVs above the atlas range are free on these untextured triangles.
- curve(a,b){
-  if(!gl)return;
-  const t=this.trans,v=this.data,j=this.used-48;
-  const ax=3+a[0]*t[3]+a[1]*t[4],az=a[1]*t[3]-a[0]*t[4];
-  const bx=3+b[0]*t[3]+b[1]*t[4],bz=b[1]*t[3]-b[0]*t[4];
-  v[j+6]=v[j+30]=v[j+46]=ax;v[j+7]=v[j+31]=v[j+47]=az;
-  v[j+14]=v[j+22]=v[j+38]=bx;v[j+15]=v[j+23]=v[j+39]=bz
+ // Loft strips use six interleaved vertices per quad. Average the tangent
+ // directions across ring seams and adjacent bands to keep skin continuous.
+ smoothRings(start,segments,levels){
+  const v=this.data,pitch=48*segments,top=start+(levels-2)*pitch;
+  if(levels<2||this.used-start!==(levels-1)*pitch)return;
+  for(let row=0;row<levels;row++){
+   const line=row===levels-1?top+40:start+row*pitch;
+   const last=row===0?line:start+(row-1)*pitch;
+   const next=row===levels-1?line:start+row*pitch+40;
+   for(let j=0;j<segments;j++){
+    const left=j===0?segments-1:j-1,right=j===segments-1?0:j+1;
+    let l=line+48*left,r=line+48*right;
+    const low=last+48*j,high=next+48*j;
+    let tx=v[r]-v[l],ty=v[r+1]-v[l+1],tz=v[r+2]-v[l+2];
+    // A ring may collapse into a point at the crown of a head or a shoulder.
+    if(tx*tx+ty*ty+tz*tz<1e-12){
+     const neighbor=row===0?next:last;
+     l=neighbor+48*left;r=neighbor+48*right;
+     tx=v[r]-v[l];ty=v[r+1]-v[l+1];tz=v[r+2]-v[l+2]
+    }
+    const hx=v[high]-v[low],hy=v[high+1]-v[low+1],hz=v[high+2]-v[low+2];
+    let x=ty*hz-tz*hy,y=tz*hx-tx*hz,z=tx*hy-ty*hx;
+    const length=abs(x)+abs(y)+abs(z);
+    if(length<1e-10){x=0;y=1;z=0}
+    else{x/=length;y/=length;z/=length}
+    let u,w;
+    if(gl){
+     // Octahedral mapping leaves the underlying vertex stride unchanged.
+     u=6+(z<0?(1-abs(y))*(x<0?-1:1):x);
+     w=z<0?(1-abs(x))*(y<0?-1:1):y
+    }else{
+     const norm=1/(Math.sqrt(x*x+y*y+z*z)||1);
+     const incidence=(-.59*x+.69*y-.414*z)*norm;
+     u=6;w=.91+.26*incidence+.085*(1-abs(z)*norm)
+    }
+    if(row<levels-1){
+     const a=start+row*pitch+48*j,b=start+row*pitch+48*left;
+     v[a+6]=v[a+30]=v[b+14]=u;v[a+7]=v[a+31]=v[b+15]=w
+    }
+    if(row>0){
+     const a=start+(row-1)*pitch+48*j,b=start+(row-1)*pitch+48*left;
+     v[a+46]=v[b+22]=v[b+38]=u;v[a+47]=v[b+23]=v[b+39]=w
+    }
+   }
+  }
  }
  // Boxes are centered on all three axes.
  box(x,y,z,w,h,d,col,t=0,shade=1){
@@ -425,6 +474,7 @@ function software(data,local,count){
    let ground=!local&&data[i+1]<.06&&data[i+9]<.06&&data[i+17]<.06;
    let r=data[i+3],g=data[i+4],bl=data[i+5];
    const scenery=data===stationary.data&&!isSky(data,i);
+   const shaded=data[i+6]>4.5;
    let flat=data[i+6]<.25&&data[i+7]<.25&&!ground&&!scenery,red=r*255,green=g*255,blue=bl*255;
    let au=a[3],av=a[4],bu=b[3],bv=b[4],cu=c[3],cv=c[4];
    let az=a[2],bz=b[2],cz=c[2];
@@ -433,6 +483,10 @@ function software(data,local,count){
     for(let x=x0,j=sw*y+x0;x<=x1;x++,j++,u+=ax,v+=bx){
      let w=1-u-v;if(u<-.000001||v<-.000001||w<-.000001)continue;
      let iz=u*az+v*bz+w*cz;if(iz<depth[j])continue;depth[j]=iz;
+     if(shaded){
+      const light=(av*u+bv*v+cv*w)/(iz*1024);
+      buf[j*4]=red*light;buf[j*4+1]=green*light;buf[j*4+2]=blue*light;continue
+     }
      if(flat){buf[j*4]=red;buf[j*4+1]=green;buf[j*4+2]=blue;continue}
      let z=1/iz,tx=((au*u+bu*v+cu*w)*z|0),ty=((av*u+bv*v+cv*w)*z|0),s=(ty*1024+tx)*4,h=1;
      if(scenery){
