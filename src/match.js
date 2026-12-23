@@ -17,7 +17,9 @@ function equip(slot){
  lastSlot=P.slot;P.slot=slot;P.load=0;P.cool=.22;P.draw=.2;zoom=false;P.recoil=0;sound('equip')
 }
 function reload(u){
- const w=u.inv[u.slot],g=guns[w.id];if(u.load||u.slot===2||!w.reserve||w.rounds>=g.mag)return;
+ if(!u.alive||u.load>0||u.progress>0||u.slot===2||G.end)return;
+ const w=u.inv[u.slot],g=guns[w.id];
+ if(!w.reserve||w.rounds>=g.mag)return;
  u.load=u.total=g.reload;if(u===P)zoom=false;if(u===P)sound('equip')
 }
 function resetGame(){
@@ -312,7 +314,13 @@ function simulate(dt){
   u.cool-=dt;u.recoil=max(0,u.recoil-dt*4.6);u.flash-=dt;u.draw-=dt;u.seen-=dt;
   if(u.load>0){
    if(u.self&&u.load>=u.total*.32&&u.load-dt<u.total*.32)sound('equip',.7);
-   u.load-=dt;if(u.load<=0){let w=u.inv[u.slot],n=min(w.reserve,guns[w.id].mag-w.rounds);w.reserve-=n;w.rounds+=n;if(u===P)sound('equip')}
+   // An overshooting tick must still leave an exact zero for reload and scope.
+   u.load=max(0,u.load-dt);
+   if(u.load===0){
+    const w=u.inv[u.slot],n=min(w.reserve,guns[w.id].mag-w.rounds);
+    w.reserve-=n;w.rounds+=n;
+    if(u===P)sound('equip')
+   }
   }
   if(u.self)player(dt);else bot(u,dt);
   if(G.end)return
