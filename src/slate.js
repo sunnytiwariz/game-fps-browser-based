@@ -344,8 +344,7 @@ function drawSlate(m,u,pose,range,mode='match'){
    palm=plus(wrist,-.013*s,-.073,.022);fingers=plus(palm,-.025*s,-.028,.005)
   }else{
    let near=s>0;
-   palm=gun(near?0:knife?-.218:-.018,near?-.078:knife?-.126:-.055-.145*reload,
-     near?.235:knife?.259:pistol?.256:.455-.116*reload);
+   palm=supportPose(gun,u,id,reload,s);
    wrist=plus(palm,s*.024,-.03,-.064);
    elbow=near?[.261,1.164+pitch*.141,.077]:[-.235,1.176+pitch*.18,knife?.11:pistol?.16:.224];
    elbow=bentArm(shoulder,wrist,elbow,.294,.249);
@@ -382,47 +381,6 @@ function drawSlate(m,u,pose,range,mode='match'){
   rod(point(-.051,.208),point(-.051,.329),.028,web);
   for(let j=0;j<5;j++)bar(point(-.086,.033+j*.008),point(-.062,.037+j*.008),.004,.069,ink)
  }
- if(!relaxed){
-  const beam=(x,y,a,b,w,h,c)=>bar(gun(x,y,a),gun(x,y,b),h,w,c,true);
-  if(knife){
-   rod(gun(0,-.078,.161),gun(0,-.078,.293),.017,black);
-   rod(gun(0,-.132,.291),gun(0,-.036,.291),.009,web);
-   m.tri(gun(0,-.056,.291),gun(0,-.103,.291),gun(0,-.049,.526),steel);
-  }else{
-   const length=[.923,.682,1.104,.951,.397][id]||.9;
-   bar(gun(0,-.02,.235),gun(0,-.151,.20),.05,.046,black,true);
-   if(pistol)beam(0,0,.155,length,.051,.067,web);
-   else{
-    beam(0,-.022,.008,.189,.064,.098,black);
-    beam(0,0,.158,.442,.073,.107,ink);
-    beam(0,.055,.176,.432,.064,.019,0x55616f);
-    if(!tiny){
-     for(let s of [-1,1]){
-      beam(.037*s,.003,.203,.331,.008,.033,0x485364);
-      beam(.039*s,.012,.174,.193,.01,.051,0xe9a43b)
-     }
-    }
-    rod(gun(0,.002,.412),gun(0,.002,length*.72),.044,id===3?0x885538:web,.033,6);
-    if(!tiny){
-     for(let j=0;j<3;j++)rod(gun(0,0,.437+j*.023),gun(0,0,.446+j*.023),.046,ink,.045,6);
-     if(id<2){
-      beam(0,.077,.222,.31,.052,.039,web);
-      rod(gun(0,.104,.237),gun(0,.104,.301),.041,ink,.039);
-      rod(gun(0,.104,.299),gun(0,.104,.306),.031,0x417988)
-     }
-     if(id===3)rod(gun(0,-.031,.437),gun(0,-.031,.839),.019,ink)
-    }
-    if(id!==3){
-     const a=gun(0,-.031-reload*.136,.335),b=gun(0,-.194-reload*.136,.377);
-     bar(a,b,.074,.055,web,true);
-     if(!tiny)bar(mix(a,b,.89),b,.082,.063,ink,true)
-    }
-    if(id===2)rod(gun(0,.089,.118),gun(0,.089,.417),.042,black);
-    rod(gun(0,0,length*.697),gun(0,0,length),.018,ink);
-    rod(gun(0,0,length-.078),gun(0,0,length+.015),.024,web)
-   }
-   if(kick>0)rod(gun(0,0,length),gun(0,0,length+.368*kick),.093*kick,0xffbf46,.002)
-  }
- }
+ if(!relaxed)drawCarried(m,gun,u,id,kick,reload,tiny,detail);
  m.trans=null
 }

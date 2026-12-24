@@ -1,6 +1,6 @@
 # Breachline
 
-[**Play Breachline in your browser**](https://sunnytiwariz.github.io/game-fps-browser-based/?v=20261223-5) · [Slate](https://sunnytiwariz.github.io/game-fps-browser-based/operators.html?op=slate&view=portrait&v=20261223-5#model) · [Kite](https://sunnytiwariz.github.io/game-fps-browser-based/operators.html?op=kite&view=portrait&v=20261223-5#model)
+[**Play Breachline in your browser**](https://sunnytiwariz.github.io/game-fps-browser-based/?v=20261224-1) · [Slate](https://sunnytiwariz.github.io/game-fps-browser-based/operators.html?op=slate&view=portrait&v=20261224-1#model) · [Kite](https://sunnytiwariz.github.io/game-fps-browser-based/operators.html?op=kite&view=portrait&v=20261224-1#model)
 
 
 A first-person tactical game for one player and local bots. Everything runs in the browser. No build process, tracking, paid items, or external asset servers.
@@ -36,21 +36,39 @@ Press **B** near spawn in the first 20 seconds. Hover over a weapon to see its s
 | --- | --- |
 | Move, walk, crouch, jump | WASD, Shift, C or Ctrl, Space |
 | Look and fire | Mouse and left click, or arrow keys and F |
-| Scope with Talon | Right click |
+| Scope with AWP | Right click |
 | Primary, pistol, knife | 1, 2, 3 |
 | Switch, reload | Q or wheel, R |
 | Buy near spawn in the first 20 seconds | B |
 | Plant or defuse | Hold E |
 | Scoreboard, pause | Tab, P or Escape |
 
+## Armory and sound credits
+
+[Inspect all six models on Slate or Kite](https://sunnytiwariz.github.io/game-fps-browser-based/operators.html?op=slate&weapon=0#model). Use the selector in the top left and drag to rotate. The models and buy illustrations are original game art. Prices, damage, capacity and timing are game balance values.
+
+The five gunshots come from Ben Jaszczak’s [Free Firearms SFX Library](https://github.com/buddingmonkey/FreeFirearmsSFXLibrary) under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The AK uses a recording of the named model. The other four recordings are stand-ins from the same weapon classes.
+
+| In game | Recording | Source take |
+| --- | --- | --- |
+| AK-47 | AK-47 | C_28P.wav |
+| MP5 | Carl Gustav M45 | G_31P.wav |
+| AWP | Tikka T3 | W_29P.wav |
+| Remington 870 | Winchester Model 12 | K_22P.wav |
+| Glock 17 | Walther PPQ | X_39P.wav |
+
+Mechanical clicks and action sounds use SpringySpringo’s [Gun reload sounds](https://opengameart.org/content/gun-reload-sounds), CC0 airsoft foley (`shotguncock_0.wav`). The combat knife retains its swish. Bot shots follow the listener’s heading and distance.
+
+The trimmed and leveled MP3 clips are bundled in `src/recordings.js` for offline play. To rebuild the bank, put the six original WAV files in one directory and run `python3 tools/pack-shots.py /path/to/directory` with FFmpeg installed.
+
 ## Project layout
 
 - `index.html` and `style.css` define the menus and touch controls.
-- `src/app.js` handles input, settings, synthesized audio, menus and the frame loop.
+- `src/app.js` handles input, settings, recorded shots, interface audio, menus and the frame loop.
 - `src/match.js` contains the simulation, navigation, bot decisions, equipment and round rules.
 - `src/render.js` contains the WebGL and CPU renderers and procedural textures.
 - `src/port.js` builds both maps and their collision geometry.
-- `src/models.js` draws character and first-person weapon models.
+- `src/models.js` and `src/viewarms.js` draw the first-person weapons, gloves and animations.
 - `src/rig.js` controls the walk cycle, continuous arm meshes, contact shadows and distant models.
 - `src/kite.js` and `src/slate.js` build the animated operator models. The viewer in `operators.html` displays the close-up rigs.
 - `src/buy.js` and `src/buy.css` provide the radial armory and inventory.

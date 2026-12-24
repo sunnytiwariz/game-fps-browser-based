@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Operators • Breachline</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ffc236' d='M0 55 23 9h17L17 55zm25 0L48 9h16L42 55z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="src/showcase.css?v=20261223-5">
+<link rel="stylesheet" href="src/showcase.css?v=20261224-1">
 </head>
 <body>
 <header>
@@ -33,6 +33,7 @@
       </div>
       <canvas id="scene" data-studio hidden tabindex="0" aria-label="Operator model. Drag or use left and right arrows to rotate. Use plus or minus to zoom."></canvas>
       <canvas id="hud" hidden></canvas>
+      <select id="loadout" aria-label="Preview weapon" hidden></select>
       <div id="tools" hidden>
         <button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button>
         <button id="reset" aria-label="Reset view"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6M4 4v7h7"/></svg></button>
@@ -48,17 +49,17 @@
         <button data-pose="stretch">Stretch</button>
         <button data-pose="idle">Idle</button><button aria-pressed="true" data-pose="ready">Ready</button>
         <button data-pose="run">Run</button><button data-pose="duck">Crouch</button>
-        <button data-pose="reload">Reload</button>
+        <button id="reloadPose" data-pose="reload">Reload</button>
       </div>
       <span>Drag to rotate</span>
     </footer>
   </section>
 </main>
-<script src="src/render.js?v=20261223-5"></script>
-<script src="src/match.js?v=20261223-5"></script>
-<script src="src/rig.js?v=20261223-5"></script>
-<script src="src/kite.js?v=20261223-5"></script>
-<script src="src/slate.js?v=20261223-5"></script>
-<script src="src/showcase.js?v=20261223-5"></script>
+<script src="src/render.js?v=20261224-1"></script>
+<script src="src/match.js?v=20261224-1"></script>
+<script src="src/rig.js?v=20261224-1"></script>
+<script src="src/kite.js?v=20261224-1"></script>
+<script src="src/slate.js?v=20261224-1"></script>
+<script src="src/showcase.js?v=20261224-1"></script>
 </body>
 </html>

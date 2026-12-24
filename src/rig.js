@@ -128,6 +128,132 @@ function operatorArm(m,shoulder,elbow,wrist,palm,fingers,side,kite,detail,tiny,a
  }
 }
 
+// The two character rigs share the same equipment and hand targets.
+// gun() transforms every surface and hand contact through the aim and recoil pose.
+const carriedLength=[.936,.698,1.12,1.009,.386,.529];
+function supportPose(gun,u,id,load,s){
+ if(s>0)return gun(0,-.078,.235);
+ if(id===5)return gun(-.215,-.139,.253);
+ if(id===4)return gun(-.018,-.088-.158*load,.254-.045*load);
+ const z=[.482,.443,.504,.503][id]-(id===3?pumpCycle(u):0);
+ return gun(-.02,-.059-[.154,.152,.119,.072][id]*load,lerp(z,id===3?.305:.335,load))
+}
+function pumpCycle(u){
+ return .09*sin(Math.PI*clamp((.65-(u.cool||0))*2.34,0,1))
+}
+function drawCarried(m,gun,u,id,kick,load,tiny,detail){
+ const length=carriedLength[id],ink=0x181d22,steel=0x374049,edge=0x59656c,walnut=0xad552a,olive=0x67704f;
+ const sides=tiny?4:detail?10:6;
+ const tube=(y,a,b,r,c,t=r)=>m.rod(gun(0,y,a),gun(0,y,b),r,c,sides,t);
+ const link=(y,a,Y,b,r,c,t=r)=>m.rod(gun(0,y,a),gun(0,Y,b),r,c,sides,t);
+ function shell(c,mat,rows){
+  let prev;
+  for(const [z,y,w,h] of rows){
+   const ring=[gun(-w,y+h,z),gun(w,y+h,z),gun(w,y-h,z),gun(-w,y-h,z)];
+   if(prev)for(let i=0;i<4;i++){
+    const j=(i+1)%4;m.quad(prev[i],ring[i],ring[j],prev[j],c,mat,i===0?1.12:i===2?.62:.93)
+   }
+   else m.quad(...ring,c,0,.7);
+   prev=ring
+  }
+  m.quad(...prev,c,0,.84)
+ }
+ const panel=(a,b,y,w,h,col)=>shell(col,17,[[a,y,w,h],[b,y,w,h]]);
+ if(id===5){
+  tube(-.078,.148,.308,.021,ink);
+  link(-.136,.299,-.028,.299,.009,steel);
+  if(!tiny)for(let i=0;i<5;i++)tube(-.078,.165+i*.024,.173+i*.024,.023,steel);
+  for(let s of [-1,1]){
+   const a=gun(0,-.047,.302),b=gun(0,-.106,.302),c=gun(0,-.092,.455),d=gun(0,-.048,length),r=gun(.009*s,-.068,.335);
+   m.tri(a,r,d,0x606f7a);m.tri(b,c,r,0x9aa6b0);m.tri(r,c,d,0xdce8eb)
+  }
+  return
+ }
+ if(id!==3)link(-.018,.245,-.139,.206,.031,id===0?0x764225:ink,.027);
+ if(id===4){
+  const shift=kick*.035;
+  panel(.176,.382,-.025,.024,.017,ink);
+  panel(.169-shift,.386-shift,.009,.024,.024,steel);
+  panel(.193-shift,.216-shift,.039,.018,.007,ink);
+  panel(.357-shift,.371-shift,.039,.005,.008,ink);
+  panel(.176,.235,-.14-.125*load,.026,.021,ink);
+  if(!tiny){
+   tube(.005,.369-shift,.391,.013,ink);
+   for(let j=0;j<5;j++)panel(.189+j*.008-shift,.192+j*.008-shift,.008,.025,.02,ink)
+  }
+ }else{
+  const stock=id===0||id===3?walnut:id===2?olive:ink;
+  shell(stock,id===0||id===3?16:0,[[.002,-.029,.031,.063],[.057,-.021,.031,.055],[.153,-.026,.024,.028],[.22,-.022,.027,.034]]);
+  panel(-.007,.009,-.029,.032,.063,ink);
+  panel(.191,.424,-.011,.032,.039,id===2?olive:steel);
+  if(id<3){
+   const offset=load*(id===2?.105:.134),span=id===0?.189:id===1?.206:.105;
+   const arc=id===0?.062:id===1?.031:.004,half=id===1?.026:.043;
+   const pt=(s,t,e,lift=0)=>gun(s*(.023+lift),-.037-span*t-offset,.341+arc*t*t+e*half);
+   const n=tiny?2:5;
+   for(let j=0;j<n;j++){
+    const a=j/n,b=(j+1)/n;
+    for(let s of [-1,1]){
+     m.quad(pt(s,a,-1),pt(s,a,1),pt(s,b,1),pt(s,b,-1),ink,17);
+     m.quad(pt(-1,a,s),pt(1,a,s),pt(1,b,s),pt(-1,b,s),steel,17);
+     if(!tiny&&id<2)for(let e of [-.63,-.13,.37])m.quad(pt(s,a,e,.001),pt(s,a,e+.14,.002),pt(s,b,e+.14,.002),pt(s,b,e,.001),0x434c52)
+    }
+   }
+   for(let t of [0,1])m.quad(pt(-1,t,-1),pt(1,t,-1),pt(1,t,1),pt(-1,t,1),ink)
+  }
+  if(id===0){
+   tube(.019,.193,.402,.029,steel);
+   if(!tiny)for(let z of [.211,.268,.327])tube(.019,z,z+.008,.031,edge);
+   panel(.388,.453,.033,.023,.022,ink);
+   shell(0xb05a2b,16,[[.424,-.012,.034,.037],[.527,-.014,.037,.039],[.633,-.011,.03,.031]]);
+   shell(0xc06834,16,[[.45,.038,.026,.016],[.563,.038,.029,.019],[.627,.038,.024,.016]]);
+   tube(.034,.618,.692,.015,steel);link(.034,.688,0,.741,.014,steel);
+   tube(0,.624,length,.014,ink);link(0,.86,.078,.866,.013,ink,.009);
+   if(!tiny){
+    panel(.623,.636,.006,.032,.05,ink);
+    for(let s of [-1,1])m.rod(gun(0,.049,.864),gun(s*.019,.083,.869),.005,steel,5);
+    tube(0,.894,length,.018,steel)
+   }
+  }else if(id===1){
+   tube(.017,.182,.55,.028,steel);
+   tube(-.009,.4,.588,.042,ink,.032);
+   tube(.007,.562,length,.017,steel);
+   panel(.208,.251,.053,.021,.013,ink);
+   link(.002,.574,.053,.574,.014,steel);
+   tube(.061,.563,.582,.021,ink);
+   if(!tiny)for(let j=0;j<5;j++)tube(-.01,.477+.017*j,.484+.017*j,.038-j*.001,0x30373c)
+  }else if(id===2){
+   panel(.25,.694,-.012,.034,.033,olive);
+   panel(.171,.486,.03,.028,.022,ink);
+   panel(.054,.225,-.113,.025,.014,olive);
+   panel(.023,.065,-.075,.029,.054,olive);
+   tube(.012,.672,length,.018,ink);
+   tube(.012,1.038,length,.026,steel);
+   for(let z of [.239,.417])panel(z,z+.036,.067,.025,.024,steel);
+   tube(.106,.147,.505,.031,ink);
+   tube(.106,.124,.205,.046,steel);
+   tube(.106,.459,.56,.031,ink,.059);
+   tube(.106,.56,.629,.059,steel);
+   tube(.106,.629,.634,.048,0x295366);
+   if(!tiny){
+    link(.11,.342,.166,.342,.027,ink);
+    tube(.106,.635,.636,.036,0x152735);
+    m.tri(gun(-.026,.133,.637),gun(-.006,.152,.637),gun(.023,.126,.637),0x86c4de)
+   }
+  }else{
+   const slide=pumpCycle(u);
+   link(.002,.261,-.078,.191,.035,walnut,.028);
+   tube(.015,.401,length,.022,ink);
+   tube(-.026,.397,.828,.017,steel);
+   shell(0x9d4923,16,[[.446-slide,-.023,.034,.033],[.49-slide,-.023,.039,.036],[.633-slide,-.023,.037,.035]]);
+   if(!tiny)for(let i=0;i<7;i++)tube(-.023,.48+i*.02-slide,.486+i*.02-slide,.041,0x5d301d);
+   if(load>.08)tube(-.083-load*.052,.278,.346,.014,0xa03125);
+   panel(.944,.964,.043,.004,.008,0xf7ab3a)
+  }
+ }
+ if(kick>0)tube(id===3?.015:0,length,length+.334*kick,.086*kick,0xffbf46,.002)
+}
+
 // Compact shared silhouette for distant players. The joint positions follow
 // the near rig. No separate eyes, belts, fingers or hidden clothing layers.
 function drawDistant(m,u,p,kite){
@@ -176,8 +302,13 @@ function drawDistant(m,u,p,kite){
  }
  if(id===5)m.tri(gun(-.064,.235),gun(-.123,.24),gun(-.055,.53),0xabb9c9);
  else{
-  let len=[.923,.682,1.104,.951,.397][id];
-  rod(gun(0,id===4?.15:0),gun(0,len*.67),id===4?.041:.067,ink,.045);
+  const len=carriedLength[id],stock=id===0||id===3?0xab572f:id===2?0x687150:ink;
+  if(id===4)rod(gun(0,.168),gun(0,len*.67),.037,ink,.032);
+  else{
+   rod(gun(-.02,0),gun(-.018,.207),.059,stock,.036);
+   rod(gun(0,.19),gun(0,.428),.055,ink,.048);
+   rod(gun(-.008,.418),gun(-.008,len*.665),.046,stock,.037)
+  }
   rod(gun(0,len*.65),gun(0,len),.026,ink);
   if(id<3)rod(gun(-.026-load*.13,.332),gun(-.192-load*.13,.378),.043,ink);
   if(id===2)rod(gun(.089,.118),gun(.089,.417),.043,ink);

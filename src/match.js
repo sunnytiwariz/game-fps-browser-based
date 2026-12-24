@@ -1,10 +1,10 @@
 const guns=[
- {name:"K-30",type:"Rifle",cost:2500,mag:30,damage:34,delay:.103,reload:2.05,spread:.004,move:4.95},
- {name:"Viper",type:"SMG",cost:1450,mag:32,damage:22,delay:.073,reload:1.65,spread:.012,move:5.55},
- {name:"Talon",type:"Sniper",cost:3900,mag:8,damage:110,delay:1.28,reload:2.65,spread:.001,move:4.25},
- {name:"S-12",type:"Shotgun",cost:1850,mag:7,damage:19,delay:.77,reload:2.25,spread:.076,move:5.15},
- {name:"P-9",type:"Pistol",mag:15,damage:29,delay:.194,reload:1.4,spread:.008,move:5.6},
- {name:"Blade",type:"Knife",mag:1,damage:61,delay:.4,reload:0,spread:0,move:6.25}
+ {name:"AK-47",type:"Rifle",cost:2500,mag:30,damage:34,delay:.103,reload:2.05,spread:.004,move:4.95},
+ {name:"MP5",type:"SMG",cost:1450,mag:32,damage:22,delay:.073,reload:1.65,spread:.012,move:5.55},
+ {name:"AWP",type:"Sniper",cost:3900,mag:8,damage:110,delay:1.28,reload:2.65,spread:.001,move:4.25},
+ {name:"Remington 870",type:"Shotgun",cost:1850,mag:7,damage:19,delay:.77,reload:2.25,spread:.076,move:5.15},
+ {name:"Glock 17",type:"Pistol",mag:15,damage:29,delay:.194,reload:1.4,spread:.008,move:5.6},
+ {name:"Combat Knife",type:"Knife",mag:1,damage:61,delay:.4,reload:0,spread:0,move:6.25}
 ];
 const teams=['Defenders','Attackers'],colors=['#74ceff','#ff9964'],names=['Slate','Rook','Frost','Delta','Ash','Kite','Apex','Hawk','Lynx','Echo'];
 const G={units:[],score:[0,0],time:0},keys={},clampAngle=v=>Math.atan2(sin(v),cos(v)),dis=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -113,7 +113,9 @@ function fire(u){
  let w=u.inv[u.slot],g=guns[w.id],self=u===P;
  if(!w.rounds){if(w.reserve)reload(u);else if(self) {u.cool=.22;sound('dry')}else u.slot=u.slot===0?1:2;return}
  if(u.slot!==2)w.rounds--;u.cool=g.delay;u.flash=.065;
- sound(u.slot===2?'knife':w.id===2?'sniper':w.id===4?'pistol':'shot',self?1:clamp(5/(1+dis(watch,u)),.07,.58));
+ const distance=dis(watch,u),loudness=u===watch?1:clamp(5/(1+distance),.07,.58);
+ const pan=distance?clamp(((u.x-watch.x)*cos(watch.yaw)-(u.z-watch.z)*sin(watch.yaw))/distance,-.88,.88):0;
+ sound(w.id===5?'knife':'fire',loudness,w.id,pan);
  let spread=g.spread+u.recoil*.004;
  if(self){spread+=(u.moving?.014:0)+(!u.grounded?.035:0);if(u.duck>.7)spread*=.62;if(w.id===2&&!zoom)spread+=.053}
  else spread+=[.091,.054,.025][settings.difficulty]*(u.team===P.team?1.1:1);

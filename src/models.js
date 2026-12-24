@@ -31,201 +31,290 @@ function drawUnit(u){
  const draw=isKite(u)?drawKite:drawSlate;
  draw(actor,u,poseFor(u),p[2])
 }
+// The AK is one rigid, reusable view mesh. Bake the shaped walnut, steel
+// pressings and iron sights once per detail level, then animate the other
+// pieces independently. All coordinates are in first-person model space.
+const rifleMeshes=[];
+function rifleBody(low){
+ if(rifleMeshes[+low])return rifleMeshes[+low];
+ const m=new Batch(),wood=16,steel=17;
+ const blue=0x363c42,black=0x181c20,edge=0x737b80,walnut=0x9d4923;
+ const box=(x,y,z,w,h,d,col)=>m.box(x,y,z,w,h,d,col,steel);
+ const tube=(a,b,r,col,n=8,r2=r)=>m.rod(a,b,r,col,low?min(n,6):n,r2);
+ // Each ring follows the silhouette. A to B runs along the stock grain.
+ function sweep(rings,color,tile,cap=true){
+  const n=rings[0].length;
+  for(let i=1;i<rings.length;i++){
+   const a=rings[i-1],b=rings[i];
+   for(let j=0;j<n;j++){
+    const k=(j+1)%n;
+    m.quad(a[j],b[j],b[k],a[k],color,tile,.94+.15*cos(TAU*(j+.5)/n),.96)
+   }
+  }
+  if(cap){
+   const a=rings[0],b=rings[rings.length-1];
+   for(let j=2;j<n;j++){
+    m.tri(a[0],a[j-1],a[j],color,.65);
+    m.tri(b[0],b[j-1],b[j],color,.74)
+   }
+  }
+ }
+ function shaped(keys,c,tile){
+  sweep(keys.map(([z,y,x,h])=>[[-.54*x,y+h,z],[.54*x,y+h,z],[.9*x,y+h*.7,z],[x,y+.12*h,z],
+   [.91*x,y-h*.56,z],[.59*x,y-h,z],[-.59*x,y-h,z],[-.91*x,y-h*.56,z],[-x,y+.12*h,z],[-.9*x,y+h*.7,z]]),c,tile)
+ }
+ function panel(x,points,c,k=1){
+  const v=points.map(([z,y])=>[x,y,z]);
+  for(let j=2;j<v.length;j++)m.tri(v[0],v[j-1],v[j],c,k)
+ }
+ // Sloped comb and narrow wrist, accented with a dark buttstock tenon.
+ shaped([[-.15,-.042,.061,.078],[-.025,-.031,.054,.063],[.065,-.025,.043,.046],[.119,-.029,.047,.048]],walnut,wood);
+ box(0,.016,.072,.026,.006,.094,blue);
+ tube([0,.019,.061],[0,.022,.061],.008,black);
+ box(0,.023,.061,.003,.001,.01,edge);
+ // Lower receiver, magazine well, safety and stamped left-side recesses.
+ box(0,-.018,.272,.09,.086,.331,blue);
+ box(0,-.056,.265,.094,.014,.309,black);
+ box(0,.013,.269,.095,.011,.33,black);
+ box(0,.02,.271,.097,.004,.327,0x64676a);
+ box(0,-.024,.436,.097,.078,.026,0x2b3036);
+ panel(-.0455,[[.238,.002],[.271,.009],[.332,.009],[.355,.003],[.342,-.012],[.268,-.014],[.239,-.009]],0x14181b);
+ panel(-.046,[[.241,-.006],[.271,.001],[.341,.002],[.336,-.006],[.28,-.01]],0x43484b);
+ panel(-.046,[[.12,-.011],[.133,-.018],[.231,-.023],[.22,-.011]],0x272e33);
+ if(!low){
+  for(const [z,y] of [[.129,.002],[.139,-.044],[.187,-.006],[.214,-.033],[.381,-.037],[.412,-.038],[.403,.002]]){
+   tube([-.045,y,z],[-.05,y,z],.0085,0x53585c,9,.006);
+   tube([-.05,y,z],[-.051,y,z],.0054,blue,7,.004)
+  }
+  // Small inspection stamp and broken wear along the visible rail.
+  const v=(z,y)=>[-.046,y,z];
+  for(const [a,b] of [[v(.361,-.004),v(.37,.009)],[v(.37,.009),v(.379,-.004)],[v(.379,-.004),v(.361,-.004)]])tube(a,b,.0009,0xa8a9a4,3);
+  for(let j=0;j<8;j++)box(-.0456,-.034,.242+j*.007,.002,.004+j%3*.002,.002,0xa1a19b);
+  for(let i=0;i<9;i++){
+   let z=.124+.031*i;
+   m.tri([-.0486,.019,z],[-.0486,.021,z+.016],[-.0486,.019,z+.022],0x969998)
+  }
+ }
+ // A domed cover, rolled lower edge, rear catch and pressed ribs.
+ const steps=low?8:16;
+ function dome(z,r,h){
+  const row=[];
+  for(let j=0;j<=steps;j++){
+   const t=Math.PI*j/steps;
+   row.push([-r*cos(t),.021+h*sin(t),z])
+  }
+  return row
+ }
+ const cover=[dome(.107,.038,.036),dome(.119,.046,.043),dome(.382,.045,.041),dome(.411,.041,.037)];
+ function roof(a,b,col){
+  for(let j=0;j<steps;j++){
+   const hi=sin((j+.5)*Math.PI/steps);
+   m.quad(a[j],b[j],b[j+1],a[j+1],col,steel,.83+.32*hi)
+  }
+ }
+ for(let j=0;j<steps;j++)m.tri([0,.021,.107],cover[0][j],cover[0][j+1],0x23292d);
+ for(let j=0;j<3;j++)roof(cover[j],cover[j+1],j===0?0x51565a:0x38404a);
+ for(let i=0;i<3;i++){
+  const z=.143+i*.079;
+  const a=dome(z,.0458,.0429),b=dome(z+.004,.0486,.0455),c=dome(z+.012,.0486,.0455),d=dome(z+.016,.0456,.0419);
+  roof(a,b,0x21262b);roof(b,c,0x4a5056);roof(c,d,0x777e84)
+ }
+ box(0,.038,.106,.03,.023,.017,black);
+ box(0,.039,.098,.024,.016,.012,0x525960);
+ for(let j=0;j<3;j++)box(0,.034+j*.005,.091,.022,.002,.002,0x242a31);
+ // The notch is open, so the sight line stays legible against bright sky.
+ box(0,.039,.433,.076,.052,.079,0x252b30);
+ box(0,.069,.428,.046,.013,.11,0x454d52);
+ box(0,.077,.428,.022,.004,.088,0x171b1d);
+ for(const s of [-1,1]){
+  box(s*.021,.083,.379,.027,.022,.014,black);
+  box(s*.021,.094,.379,.027,.002,.014,edge);
+  box(s*.022,.077,.439,.021,.013,.018,0x5e666d);
+  if(!low)for(let j=0;j<5;j++)box(s*.013,.078,.395+j*.008,.009,.001,.002,0xa8aa9f)
+ }
+ // Two distinct wood profiles and the dark vent line between them.
+ shaped([[.442,-.013,.042,.044],[.478,-.017,.053,.046],[.581,-.016,.049,.041],[.648,-.011,.041,.035],[.673,-.01,.039,.034]],0xaa4d22,wood);
+ shaped([[.47,.042,.03,.018],[.493,.044,.04,.023],[.604,.045,.038,.023],[.649,.045,.031,.018]],0xb95a29,wood);
+ tube([0,.032,.454],[0,.032,.696],.023,black);
+ for(const z of [.464,.657]){
+  box(0,.041,z,.068,.049,.016,black);
+  box(0,.066,z,.051,.005,.015,0x52575a)
+ }
+ for(const z of [.498,.544,.59]){
+  panel(-.039,[[z,.019],[z+.004,.03],[z+.032,.03],[z+.036,.019]],0x181516);
+ }
+ panel(-.052,[[.483,.001],[.497,-.011],[.545,-.016],[.586,-.01],[.59,-.004],[.498,-.004]],0x733618);
+ shaped([[.661,-.008,.043,.04],[.678,-.008,.043,.039]],0x30383e,steel);
+ // Forward profile. The ears are curved ribbons with an open top.
+ tube([0,0,.648],[0,0,.934],.018,0x21262b,12,.015);
+ tube([0,-.028,.643],[0,-.028,.897],.0045,0x262d32);
+ tube([0,.043,.64],[0,.043,.72],.018,0x353c42,10);
+ for(let z of [.684,.714,.758,.862])tube([0,0,z],[0,0,z+.017],.022,black);
+ tube([0,.043,.71],[0,0,.768],.017,0x292f34);
+ tube([0,0,.735],[0,0,.778],.024,0x31363b);
+ tube([0,0,.91],[0,0,.962],.021,blue);
+ tube([0,0,.919],[0,0,.924],.022,black);
+ box(0,.017,.875,.035,.078,.038,black);
+ box(0,.051,.875,.044,.019,.025,blue);
+ box(0,.073,.875,.007,.03,.009,black);
+ for(let s of [-1,1]){
+  const ear=(t,z,k)=>[s*(.011+.016*sin(t))*k,.057+.053*t/1.95,z];
+  for(let i=0;i<6;i++){
+   const a=.325*i,b=.325*(i+1);
+   m.quad(ear(a,.86,1),ear(b,.86,1),ear(b,.86,.74),ear(a,.86,.74),0x15191c);
+   m.quad(ear(a,.86,1),ear(b,.86,1),ear(b,.89,1),ear(a,.89,1),0x454f57);
+   m.quad(ear(a,.86,.74),ear(b,.86,.74),ear(b,.89,.74),ear(a,.89,.74),0x262c31)
+  }
+ }
+ // Grip and trigger silhouette visible on the reload and equip turns.
+ shaped([[.137,-.129,.029,.053],[.195,-.101,.036,.056],[.216,-.079,.032,.035]],0x6a3923,wood);
+ tube([0,-.058,.222],[0,-.103,.227],.007,black,5);
+ tube([0,-.103,.227],[0,-.105,.283],.006,black,5);
+ tube([0,-.105,.283],[0,-.057,.296],.006,black,5);
+ return rifleMeshes[+low]=m.data.slice(0,m.used)
+}
 function drawHands(){
- let u=watch;if(!u.alive||zoom)return;
- let id=u.inv[u.slot].id,m=hand;let load=u.load>0?sin(Math.PI*u.load/u.total):0;
- let progress=u.load>0?1-u.load/u.total:0;
+ const u=watch;
+ if(!u.alive||zoom)return;
+ if(u.inv[u.slot].id!==0)return drawOtherHands();
+ const m=hand,low=!gl||settings.quality===0,kite=isKite(u);
  const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
- let pull=ease((progress-.12)*3.8)*ease((.8-progress)*3.9);
- let reach=ease(progress*6)*ease((.98-progress)*5);
+ const p=u.load>0?1-u.load/u.total:0;
+ const load=sin(Math.PI*p),reach=ease(p*6)*ease((1-p)*5),pull=ease((p-.16)*3.9)*ease((.78-p)*4);
  const pose=poseFor(u),gait=u===P?u.gait:pose.gait,side=u===P?u.strafe:pose.cant;
  const land=u.land||0,phase=u===P?sway*1.36:pose.stride;
- const moving=gait*pose.moveZ,brace=(u.duck||0)*.011;
- let kick=clamp(u.flash/.065,0,1),draw=clamp(u.draw/.2,0,1);
- let action=draw*draw*(3-2*draw),shove=kick*kick;
- let drop=action*.32-load*.078+(u.progress>0?.45:0);
- let s=id===4?.88:1,l=id===2?1.16:id===1?.78:1;
- let bob=sin(phase)*gait,heave=cos(phase*2)*gait;
- let x=(id===4?.185:.217)-brace+bob*.007+pose.ax-side*.009+action*.09;
- let y=(id===4?-.17:-.201)+brace-heave*.004-moving*.009+kick*.014-drop+sin(G.clock*2.3)*.002+pose.ay;
- y-=land*.034+clamp(u.vy||0,-7,7)*.002;
- let aim=-.157-load*.36+pose.ax*.78-side*.019+action*.22;
- m.locate(x-load*.035,y,.235-.019*moving-shove*.053+load*.135+action*.055,aim);
- let b=(x,y,z,w,h,d,col,t=0)=>m.box(x*s,y*s,z*l,w*s,h*s,d*l,col,t),r=(a,c,w,col,n=8,v=w)=>m.rod(a.map((x,i)=>x*(i===2?l:s)),c.map((x,i)=>x*(i===2?l:s)),w*s,col,(!gl||settings.quality===0)?(n>=16?12:min(n,6)):n,v*s);
- const kite=isKite(u);
- const black=0x171c22,metal=0x36404a,rail=0x242a30,lit=0x56606a,glove=kite?0x525147:0x383a40,amber=0xffb325,cloth=0xc49480,body=id===3?0x946540:id===2?0x808065:id===1?0x526577:metal;
- r([.09,-.27,-.09],[.02,-.123,.176],.089,cloth,8,.063);
- r([.016,-.118,.14],[0,-.055,.205],.075,glove,7,.061);
- r([.028,-.143,.133],[.015,-.115,.166],.077,kite?0x393930:black,8,.076);
- // Link two chamfered cross sections, with highlights baked into each facet
- // for the software renderer. The GPU also lights each facet from its normal.
- function shell(x,y,z,w,h,d,col,bevel=.012,taper=1,raise=0){
-  const half=w*.5,high=h*.5,q=min(bevel,half*.8,high*.8);
-  function row(k,a){
-   const X=half*k,Y=high*k,Z=(z+a*d*.5)*l,b=q*k;
-   return [[b-X,Y],[X-b,Y],[X,Y-b],[X,b-Y],[X-b,-Y],[b-X,-Y],[-X,b-Y],[-X,Y-b]].map(([v,t])=>[(x+v)*s,(y+t+(a>0?raise:0))*s,Z])
+ const moving=gait*pose.moveZ,brace=(u.duck||0)*.01;
+ const kick=clamp(u.flash/.065,0,1),shove=kick*kick,action=ease(u.draw/.205);
+ const bob=sin(phase)*gait,heave=cos(phase*2)*gait;
+ const x=.247-brace+bob*.008+pose.ax-side*.009+action*.09-load*.041;
+ const y=-.182+brace-heave*.004-moving*.007+kick*.014+sin(G.clock*2.3)*.002+pose.ay
+  -land*.034-clamp(u.vy||0,-7,7)*.002-action*.32+load*.088-(u.progress>0?.45:0);
+ const z=.227-.019*moving-shove*.053+load*.108+action*.055;
+ const angle=-.198-load*.467+pose.ax*.78-side*.018+action*.22;
+ m.locate(x,y,z,angle);
+ // Transform the cached triangles directly into the same dynamic hand batch.
+ const mesh=rifleBody(low),start=m.used,c=cos(angle),a=sin(angle);
+ if(start+mesh.length>m.data.length){
+  const larger=new Float32Array((start+mesh.length)*2);larger.set(m.data);m.data=larger
+ }
+ m.data.set(mesh,start);m.used+=mesh.length;
+ for(let j=start;j<m.used;j+=8){
+  const dx=m.data[j],dz=m.data[j+2];
+  m.data[j]=x+dx*c+dz*a;m.data[j+1]+=y;m.data[j+2]=z+dz*c-dx*a
+ }
+ const tube=(v,w,r,col,n=8,t=r)=>m.rod(v,w,r,col,low?min(n,5):n,t);
+ const black=0x1b2025,glove=kite?0x545449:0x343843,cloth=0xc49480;
+ // Curved pressed magazine. All strips follow the same extraction arc.
+ function mag(t,side,edge,lift=0){
+  const y=-.04-.207*t,z=.345+.067*t*t+.055*edge;
+  return [side*.034+lift,y-pull*(.215-.026*edge),z+pull*(.097*t-.061)]
+ }
+ const steps=low?4:7;
+ for(let j=0;j<steps;j++){
+  const a=j/steps,b=(j+1)/steps;
+  for(let s of [-1,1]){
+   m.quad(mag(a,s,-1),mag(a,s,1),mag(b,s,1),mag(b,s,-1),0x262b31,17);
+   m.quad(mag(a,-1,s),mag(a,1,s),mag(b,1,s),mag(b,-1,s),0x1d2227,17);
   }
-  const a=row(1,-1),c=row(taper,1),light=[1.17,1,.76,.62,.57,.75,.98,1.3];
-  for(let j=0;j<8;j++){
-   const k=(j+1)%8;m.quad(a[j],a[k],c[k],c[j],col,0,light[j]);
-   if(j>0&&j<7){m.tri(a[0],a[j],a[k],col,.78);m.tri(c[0],c[j],c[k],col,.92)}
+  for(const r of [-.77,-.34,.09,.52]){
+   m.quad(mag(a,-1,r),mag(a,-1,r+.047,-.004),mag(b,-1,r+.047,-.004),mag(b,-1,r),black);
+   m.quad(mag(a,-1,r+.047,-.004),mag(a,-1,r+.17,-.004),mag(b,-1,r+.17,-.004),mag(b,-1,r+.047,-.004),0x474f55,17);
+   m.quad(mag(a,-1,r+.17,-.004),mag(a,-1,r+.25),mag(b,-1,r+.25),mag(b,-1,r+.17,-.004),0x353d44,17)
   }
  }
- function reflex(z,y,size){
-  // Hollow optic. Both rims and the inside wall remain visible at an angle.
-  const sides=gl&&settings.quality>0?20:12;
-  const edge=(j,k,t)=>[sin(TAU*j/sides)*size*k,y+cos(TAU*j/sides)*size*k,(z+t)*l];
-  for(let j=0;j<sides;j++){
-   const a=edge(j,1,0),c=edge(j+1,1,0),d=edge(j,.77,0),e=edge(j+1,.77,0);
-   const f=edge(j,.96,.058),g=edge(j+1,.96,.058),h=edge(j,.77,.058),i=edge(j+1,.77,.058);
-   m.quad(a,c,e,d,0x374351,0,.87+.24*cos(j*TAU/sides));
-   m.quad(a,c,g,f,rail,0,1+.34*cos(j*TAU/sides));
-   m.quad(d,e,i,h,0x182531);m.quad(f,g,i,h,lit)
+ for(let t of [0,1]){
+  const rim=(s,e,dy)=>{
+   const p=mag(t,s,e*1.06);
+   return [p[0]*1.15,p[1]+dy,p[2]]
+  };
+  for(const s of [-1,1]){
+   m.quad(rim(s,-1,.007),rim(s,1,.007),rim(s,1,-.007),rim(s,-1,-.007),0x323941,17);
+   m.quad(rim(-1,s,.007),rim(1,s,.007),rim(1,s,-.007),rim(-1,s,-.007),0x252b31,17);
+   m.quad(rim(-1,-1,.007*s),rim(1,-1,.007*s),rim(1,1,.007*s),rim(-1,1,.007*s),0x222831,17)
   }
-  r([0,y,z+.025],[0,y,z+.032],.0036,0xff5329,6);
-  r([-size-.014,y,z+.032],[-size+.012,y,z+.032],.018,black,10);
-  r([-size-.017,y,z+.032],[-size-.013,y,z+.032],.013,lit,8);
-  b(-size-.018,y,z+.032,.003,.003,.016,black)
  }
- if(id===5){
-  let slash=sin(Math.PI*clamp((.4-u.cool)/.29,0,1));
-  m.locate(x-.013-slash*.175,y+.01+slash*.065,.33+slash*.18,.32-slash*.91);
-  r([.1,-.12,-.17],[0,.003,.02],.071,glove);
-  shell(0,.02,.019,.18,.026,.044,lit);
-  m.tri([-.038,.023,.04],[.041,.023,.04],[.006,.047,.04],0x435160);
-  m.tri([-.038,.023,.04],[-.037,.095,.29],[.006,.047,.04],0x8196a1);
-  m.tri([-.037,.095,.29],[.017,.168,.35],[.006,.047,.04],0x627583);
-  m.tri([.041,.023,.04],[.006,.047,.04],[.017,.168,.35],0xdee5e1);
-  r([-.008,.049,.067],[.005,.131,.282],.005,rail,4,.002);
-  r([0,-.01,.017],[.018,-.085,-.06],.03,black,8);
-  r([-.042,.021,-.002],[-.042,.021,-.006],.009,amber,6);return
+ // Wrist and glove travel with the magazine. The palm wraps beneath the wood.
+ const wy=-.093-.076*reach-.193*pull,wz=.52-.159*reach-.001*pull;
+ tube([.138,-.354,-.092],[.027,-.134,.148],.089,cloth,8,.063);
+ tube([.028,-.149,.136],[0,-.091,.186],.067,glove,7,.051);
+ tube([.038,-.162,.105],[.026,-.135,.139],.07,black);
+ // The cuff overlaps the glove and forearm throughout the reload.
+ const sectionStart=m.used,n=low?7:12;
+ const sections=[[-.386,-.30,-.072,.087,cloth],[-.208,wy-.09,wz-.276,.076,cloth],
+  [-.153,wy-.066,wz-.176,.061,black],[-.152,wy-.066,wz-.174,.068,black],
+  [-.128,wy-.049,wz-.117,.068,0x414651],[-.125,wy-.047,wz-.111,.069,glove],
+  [-.122,wy-.044,wz-.108,.062,glove],
+  [-.095,wy-.012,wz-.054,.064,glove],[-.074,wy+.006,wz+.017,.061,glove],
+  [-.039,wy+.016,wz+.08,.049,glove],[-.014,wy+.019,wz+.117,.033,glove]];
+ let prev;
+ for(let k=0;k<sections.length;k++){
+  const [h,j,z,w]=sections[k],row=[];
+  for(let i=0;i<n;i++){
+   const t=TAU*i/n,dx=w*sin(t),dy=w*cos(t);
+   row.push([h+dx,j+dy,z-.423*dx-.236*dy])
+  }
+  if(prev)for(let i=0;i<n;i++){
+   const r=(i+1)%n;
+   m.quad(prev[i],prev[r],row[r],row[i],sections[k-1][4])
+  }
+  prev=row
  }
- if(id===4){
-  r([-.195,-.266,-.03],[-.055,-.137-.18*pull,.219],.076,cloth,7,.047);
-  r([-.065,-.142-.18*pull,.20],[-.035,-.077-.18*pull,.263],.047,glove,6);
-  b(0,-.168-.18*pull,.21,.079,.103,.101,rail);
-  shell(0,-.103,.21,.084,.194,.122,black);shell(0,0,.292-kick*.062,.097,.092,.338,metal,.021);
-  shell(0,.036,.292-kick*.062,.077,.028,.336,0x495566);shell(0,-.055,.347,.079,.036,.217,rail);
-  for(let i=0;i<5;i++)b(0,.002,.145+.013*i-kick*.062,.1,.049,.006,black);
-  for(let i of [-1,1]){b(i*.029,.056,.157-kick*.062,.023,.032,.033,black);b(i*.029,.058,.138-kick*.062,.008,.009,.004,amber)}
-  b(0,.059,.434,.012,.027,.026,black);b(0,.064,.418,.009,.009,.006,amber)
+ // The glove carries a shallow raised leather panel with inset seams.
+ const seam=(j,t)=>{
+  const b=sections[6+j],vx=sin(t)*b[3],vy=cos(t)*b[3];
+  return [b[0]+vx*1.04,b[1]+vy*1.04,b[2]-.423*vx-.236*vy]
+ };
+ for(let k=0;k<3;k++){
+  const a=-1.6+k*.57,b=a+.57;
+  m.quad(seam(0,a),seam(0,b),seam(1,b),seam(1,a),kite?0x424336:0x222732);
+  m.quad(seam(1,a),seam(1,b),seam(2,b),seam(2,a),kite?0x4b4c40:0x303541);
+  if(!low)tube(seam(0,a),seam(1,a),.0012,kite?0x8c7a5a:0x636871,4)
+ }
+ if(!kite){
+  const center=[-.175,wy+.005,wz-.14],face=[-.183,wy+.016,wz-.14];
+  tube([-.149,wy-.031,wz-.14],center,.037,black,14);
+  tube(center,face,.036,0x666c6e,16,.034);
+  tube(face,[-.185,wy+.019,wz-.14],.028,0x101a21,16);
+  tube([-.186,wy+.021,wz-.14],[-.191,wy+.018,wz-.16],.002,0xf5d8ac,4);
+  tube([-.186,wy+.021,wz-.14],[-.175,wy+.028,wz-.135],.002,0xdbe0e1,4)
  }else{
-  const cycle=id===3?.068*sin(Math.PI*clamp((.68-u.cool)*2.7,0,1)):0;
-  let wristY=-.09-.07*reach-.244*pull,wristZ=.495-.21*reach-cycle;
-  r([-.245,-.24,-.01],[-.065,wristY,wristZ],.081,cloth,8,.054);
-  r([-.102,wristY-.025,wristZ-.08],[-.043,wristY+.015,wristZ+.055],.063,glove,7,.05);
-  if(!kite){
-   // The watch follows the support wrist through magazine changes.
-   r([-.128,wristY-.048,wristZ-.152],[-.109,wristY-.029,wristZ-.094],.07,black,8,.067);
-   r([-.148,wristY+.014,wristZ-.122],[-.156,wristY+.03,wristZ-.122],.039,rail,10);
-   r([-.156,wristY+.03,wristZ-.122],[-.158,wristY+.034,wristZ-.122],.032,0x101518,10);
-   r([-.158,wristY+.035,wristZ-.122],[-.169,wristY+.03,wristZ-.136],.003,0xd3d4cf,4)
-  }else{
-   r([-.116,wristY-.038,wristZ-.115],[-.1,wristY-.023,wristZ-.072],.066,0x34342e,8,.068);
-   r([-.112,wristY-.034,wristZ-.105],[-.103,wristY-.027,wristZ-.082],.069,0x6d6a59);
-   b(-.136,wristY+.02,wristZ-.092,.031,.014,.028,0xdb8b4e)
-  }
-  // A tapered cheek rest, collar and recessed receiver.
-  shell(0,-.034,.04,.115,.127,.212,rail,.03,.74,.035);
-  shell(0,.009,.098,.105,.079,.134,black,.022,.9,.018);
-  shell(0,.013,.131,.114,.102,.027,lit,.026);
-  shell(0,-.005,.297,.106,.121,.326,body,.022,.94);
-  shell(0,.028,.302,.116,.075,.326,id===1?0x536879:rail,.018,.94);
-  shell(0,.05,.315,.084,.037,.369,0x414e57,.013);
-  shell(0,-.061,.303,.108,.054,.138,metal,.012,.93);
-  const magY=-.136-.244*pull,magZ=.302-.028*pull;
-  shell(0,magY,magZ,id===1?.065:.084,.193,.111,black,.011);
-  for(let i=0;i<3;i++)b(id===1?-.033:-.043,magY,magZ-.035+.035*i,.006,.137,.014,metal);
-  shell(0,magY-.093,magZ,.095,.024,.122,rail,.006);
-  const pump=cycle;
-  if(id===3){
-   r([0,.025,.394],[0,.025,.877],.031,rail,10);
-   r([0,-.029,.407],[0,-.029,.814],.025,black);
-   r([0,-.028,.442-pump],[0,-.028,.69-pump],.056,0xa06540,10,.049);
-   for(let i=0;i<7;i++)r([0,-.028,.47+i*.029-pump],[0,-.028,.482+i*.029-pump],.057-i*.001,0x593929)
-  }else{
-   shell(0,.001,.56,.103,.093,.258,id===0?0x485665:body,.026,.83);
-   shell(0,.051,.54,.074,.026,.249,black,.009);
-   for(let i=0;i<5;i++){
-    b(-.05+i*.0016,.01,.47+.043*i,.005,.021,.032,black);
-    b(-.051+i*.0016,-.007,.47+.043*i,.005,.005,.033,lit)
-   }
-   r([0,.008,.64],[0,.008,.85],.024,black);
-   r([0,.008,.71],[0,.008,.738],.034,metal);
-   r([0,.008,id===1?.722:.802],[0,.008,.876],id===1?.042:.034,metal,10);
-   for(let i=0;i<3;i++)r([0,.008,.81+i*.022],[0,.008,.818+i*.022],id===1?.043:.036,black)
-  }
-  const stride=(!gl||settings.quality===0)?2:1;
-  for(let i=0;i<(id===3?9:19);i+=stride){
-   const z=.15+.027*i;
-   b(0,.071,z,.079,.011,.016*stride,0x414b57);
-   b(0,.077,z,.065,.003,.015*stride,0x68727a)
-  }
-  // Inset bolt, latch, selector, fasteners and enamel witness marks.
-  shell(-.057,.02,.282,.006,.042,.164,black,.002);
-  b(-.061,.022,.28,.005,.018,.123,lit);
-  r([-.065,.02,.227-.057*shove],[-.091,.02,.227-.057*shove],.013,rail,8,.016);
-  for(let i=0;i<2;i++){
-   const z=.158+i*.019;
-   b(-.058,.026,z,.005,.039,.008,amber);
-   b(-.049,.055,z,.006,.006,.008,amber);
-   const f=.194+i*.189;
-   r([-.054,-.024,f],[-.058,-.024,f],.01,lit,8);
-   r([-.058,-.024,f],[-.059,-.024,f],.005,black,6)
-  }
-  if(settings.quality&&gl)for(let j=0;j<5;j++)b(-.055,-.018,.232+j*.009,.003,j%2?.009:.014,.004,0xc1c5b9);
-  for(let j=0;j<4;j++){
-   const z=wristZ+.009+j*.032;
-   r([-.072,wristY+.026,z],[-.058,wristY+.091,z],.018,glove,6);
-   r([-.058,wristY+.088,z],[-.029,wristY+.115-abs(j-1)*.005,z],.016,kite?cloth:glove,6,.013)
-  }
-  r([-.077,wristY+.044,wristZ-.041],[-.063,wristY+.102,wristZ+.062],.02,glove,6,.016);
-  if(id===2){
-   shell(0,.103,.321,.088,.074,.213,black);
-   r([0,.154,.108],[0,.154,.533],.055,rail,16);
-   r([0,.154,.435],[0,.154,.54],.057,metal,16,.086);
-   r([0,.154,.098],[0,.154,.184],.079,black,20);
-   for(let j=0;j<3;j++)r([0,.154,.112+.022*j],[0,.154,.12+.022*j],.081,metal,16);
-   r([0,.154,.091],[0,.154,.099],.066,0x426b76,20);
-   r([0,.154,.089],[0,.154,.092],.059,0x142538,20);
-   r([-.028,.18,.088],[-.028,.18,.09],.013,0x527e89,12);
-   r([0,.187,.285],[0,.24,.285],.041,black,12);
-   r([-.04,.154,.285],[-.091,.154,.285],.038,rail,12)
-  }else if(id===3){
-   for(let i of [-1,1])shell(i*.03,.086,.191,.018,.036,.046,black,.006);
-   b(0,.066,.84,.009,.027,.034,amber)
-  }else{
-   const z=id===1?.308:.246;
-   shell(0,.089,z+.025,.103,.027,.122,black,.008);
-   shell(0,.102,z+.024,.087,.031,.081,metal,.008);
-   reflex(z,id===1?.131:.141,id===1?.043:.054);
-   b(0,.092,z-.037,.036,.006,.006,id===1?0x75dfe2:amber)
-  }
+  tube([-.139,wy-.057,wz-.148],[-.126,wy-.047,wz-.123],.067,0x79785f,10,.066);
+  m.box(-.163,wy+.003,wz-.139,.028,.012,.03,0xd68848)
  }
- if(gl&&settings.quality>0&&kick>0){
-  let e=(1-kick);
-  r([.058+.137*e,.028+.115*e,.27],[.085+.137*e,.037+.152*e,.28],.009,0xdab36b,5)
+ for(let j=0;j<4;j++){
+  const off=j*.027;
+  tube([-.047,wy+.009,wz+off],[.022,wy+.016,wz+off],.016,glove,6);
+  tube([.022,wy+.016,wz+off],[.046,wy+.069,wz+off],.015,kite?cloth:glove,5,.013)
  }
- if(kick>.38){
-  let z=id===4?.465:.88;
-  let count=gl?6:3;
+ tube([-.098,wy+.021,wz-.014],[-.07,wy+.07,wz+.026],.029,glove,8,.023);
+ tube([-.07,wy+.067,wz+.02],[-.053,wy+.087,wz+.08],.021,kite?cloth:glove,8,.016);
+ if(!low&&kick>0){
+  const e=1-kick;
+  tube([.05+.17*e,.027+.109*e,.28],[.075+.17*e,.032+.152*e,.29],.008,0xc59b54,5)
+ }
+ if(kick>.35){
+  const count=low?3:6;
   for(let i=0;i<count;i++){
-   let a=i*TAU/count+u.inv[u.slot].rounds;
-   r([0,.01,z],[cos(a)*.105*kick,sin(a)*.116*kick,z+.16],.041,i%2?0xffae22:0xffdb73,3,.001)
+   const t=TAU*i/count+u.inv[u.slot].rounds;
+   tube([0,0,.962],[cos(t)*.104*kick,sin(t)*.094*kick,1.096],.032,i%2?0xffb235:0xffd989,3,.001)
   }
-  r([0,.01,z],[0,.01,z+.27*kick],.06,0xfff9c1,5,.005)
+  tube([0,0,.962],[0,0,.968+.267*kick],.05,0xfff8ce,5,.005)
  }
- // Pitch around the wrist and tip the receiver inward to expose the magazine.
- const roll=.041*side-.023*bob-.51*load+.35*action+pose.ax*1.8;
- const tilt=.041*shove-.28*action-.023*land+.009*heave+.011*moving;
+ // Rotate the whole assembly around the shoulder, with a compact return snap.
+ const roll=.038*side-.021*bob-.43*load+.32*action+pose.ax*1.7;
+ const tilt=.048*shove-.24*action-.021*land+.008*heave+.011*moving+.031*load;
  if(abs(roll)+abs(tilt)>.002){
   const c=cos(roll),a=sin(roll),t=cos(tilt),f=sin(tilt),v=m.data;
-  for(let j=0;j<m.used;j+=8){
-   let dx=v[j]-x,dy=v[j+1]-y,dz=v[j+2]-.32;
-   let h=dy*t+dz*f;
+  for(let j=start;j<m.used;j+=8){
+   const dx=v[j]-x,dy=v[j+1]-y,dz=v[j+2]-.32,h=dy*t+dz*f;
    v[j]=x+c*dx-a*h;v[j+1]=y+a*dx+c*h;v[j+2]=.32+dz*t-dy*f
   }
  }
+ // Smooth this strip after all wrist rotations, including the rolled reload pose.
+ const total=m.used;
+ m.used=sectionStart+48*n*(sections.length-1);
+ m.smoothRings(sectionStart,n,sections.length);
+ m.used=total
 }
 function renderMatch(){
  let u=watch;beginView({x:u.x,y:u.alive?eyep(u):.56,z:u.z,yaw:u.yaw,pitch:u.pitch},(zoom?.42:1.26)*min(1.39,max(1,1.35*H/W)));

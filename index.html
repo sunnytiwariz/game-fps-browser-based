@@ -4,8 +4,8 @@
 <title>Breachline • Tactical FPS</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ffc236' d='M0 55 23 9h17L17 55zm25 0L48 9h16L42 55z'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/port.png" as="image">
-<link rel="stylesheet" href="style.css?v=20261223-5">
-<link rel="stylesheet" href="src/buy.css?v=20261223-5">
+<link rel="stylesheet" href="style.css?v=20261224-1">
+<link rel="stylesheet" href="src/buy.css?v=20261224-1">
 </head>
 <body>
 <canvas id="scene"></canvas><canvas id="hud"></canvas>
@@ -28,23 +28,25 @@
 <footer><svg viewBox="0 0 24 24"><path d="M19.5 10C19.5 15 12 22 12 22S4.5 15 4.5 10a7.5 7.5 0 1115 0z"/><circle cx="12" cy="10" r="2.6"/></svg><b id="mapname">Port Azul</b><i></i><span id="summary"></span></footer>
 </section>
 <div id="modal" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="panelName"></section></div>
-<script src="src/render.js?v=20261223-5"></script>
-<script src="src/port.js?v=20261223-5"></script>
-<script src="src/match.js?v=20261223-5"></script>
-<script src="src/rig.js?v=20261223-5"></script>
-<script src="src/kite.js?v=20261223-5"></script>
-<script src="src/slate.js?v=20261223-5"></script>
-<script src="src/models.js?v=20261223-5"></script>
-<script src="src/buy.js?v=20261223-5"></script>
-<script src="src/hud.js?v=20261223-5"></script>
-<script src="src/app.js?v=20261223-5"></script>
+<script src="src/render.js?v=20261224-1"></script>
+<script src="src/port.js?v=20261224-1"></script>
+<script src="src/match.js?v=20261224-1"></script>
+<script src="src/rig.js?v=20261224-1"></script>
+<script src="src/kite.js?v=20261224-1"></script>
+<script src="src/slate.js?v=20261224-1"></script>
+<script src="src/viewarms.js?v=20261224-1"></script>
+<script src="src/models.js?v=20261224-1"></script>
+<script src="src/buy.js?v=20261224-1"></script>
+<script src="src/hud.js?v=20261224-1"></script>
+<script src="src/recordings.js?v=20261224-1"></script>
+<script src="src/app.js?v=20261224-1"></script>
 <script>
 // Keep the menu usable if a network request failed or a script didn't initialize.
 (()=>{
  const playButton=document.getElementById('play');
  if(playButton.onclick && typeof initializeRenderer==='function' && typeof createPort==='function'
    && typeof simulate==='function' && typeof operatorArm==='function' && typeof drawKite==='function' && typeof drawSlate==='function'
-   && typeof renderMatch==='function' && typeof armory==='object' && typeof drawHud==='function')return;
+   && typeof drawOtherHands==='function' && typeof renderMatch==='function' && typeof armory==='object' && typeof drawHud==='function')return;
  document.getElementById('modal').hidden=true;
  document.getElementById('summary').textContent='Game files missing';
  playButton.textContent='Retry loading';

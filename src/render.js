@@ -67,7 +67,30 @@ function surface(c,tile){
 // Orthographic depth map seen from the sun. Rasterize static triangles once at
 // map load so walls, awnings, foliage and arches cast shadows at every height.
 function isSky(data,i){
- return data[i+1]>61||data[i+7]>.75&&data[i+6]>.25&&data[i+6]<.5
+ return data[i+1]>61||data[i+7]>.75&&data[i+7]<1&&data[i+6]>.25&&data[i+6]<.5
+}
+// Wood and blued steel share the unused G/B channels of the light map.
+// The shadow pass only reads R. Keep both finishes stable across rounds.
+function weaponFinishes(out){
+ let seed=1861;
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ for(let y=0;y<256;y++){
+  const fiber=random()*7,line=random()*5;
+  for(let x=0,i=4096*y;x<512;x++,i+=4){
+   const wave=y+5*sin(x*.016+y*.028)+2*sin(x*.033+y*.011)+
+      9*Math.exp(-(((x-178)/64)**2+((y-104)/27)**2));
+   const pore=sin(wave*.92+sin(wave*.26)*1.5+x*.009);
+   out[i+1]=218+fiber+16*sin(wave*.18)+8*sin(wave*2.8)-32*pore**8+random()*12;
+   out[i+2]=225+line+random()*18+4*sin(y*1.5+x*.035)
+  }
+ }
+ for(let j=0;j<94;j++){
+  const x=random()*470|0,y=random()*248|0,n=4+(random()*32|0),k=random()*.36-.12;
+  for(let a=0;a<n;a++){
+   let i=4*(1024*(y+4+Math.round(k*a))+x+a)+2;
+   out[i]=j%3?255:195
+  }
+ }
 }
 function bakeSun(mesh){
  const image=sunMap.createImageData(1024,1024),out=image.data;
@@ -92,6 +115,7 @@ function bakeSun(mesh){
    }
   }
  }
+ weaponFinishes(out);
  sunMap.putImageData(image,0,0);sunRGBA=out
 }
 
@@ -188,7 +212,14 @@ function setupGL(){
   }
   bool smoothMesh=uv.x>4.5;
   vec3 rgb=tint*texture2D(tex,smoothMesh?vec2(.125):uv).rgb;
-  if(xyz.y>62.99 || (uv.y>.75 && uv.x>.25 && uv.x<.5)){gl_FragColor=vec4(rgb,1.);return;}
+  bool finish=uv.y>1. && uv.x<.5;
+  if(finish){
+   vec2 detail=texture2D(shade,vec2(fract(uv.x*4.)*.5,uv.y-1.)).gb;
+   float grain=uv.x<.25 ? detail.x : detail.y;
+   rgb=tint*(grain*1.12);
+   if(uv.x>.25)rgb+=.065*smoothstep(.95,.999,grain);
+  }
+  if(xyz.y>62.99 || (uv.y>.75 && uv.y<1. && uv.x>.25 && uv.x<.5)){gl_FragColor=vec4(rgb,1.);return;}
   bool hand=outdoor<.5;
   bool actor=outdoor>1.5;
   vec3 toEye=hand?-xyz:cam-xyz;
@@ -209,7 +240,7 @@ function setupGL(){
    float edge=1.-max(0.,dot(n,viewDir));
    if(actor||hand){
     float gloss=max(0.,dot(n,normalize(light+viewDir)));
-    bool skin=rgb.r>rgb.g*1.17 && rgb.g>.29 && rgb.b>rgb.g*.68;
+    bool skin=!finish && rgb.r>rgb.g*1.17 && rgb.g>.29 && rgb.b>rgb.g*.68;
     bool fabric=uv.x>4.5 && !skin;
     vec3 shadowTint=skin?vec3(.84,.71,.73):vec3(.70,.79,.93);
     vec3 sunTint=vec3(1.25,1.21,1.16);
@@ -219,6 +250,12 @@ function setupGL(){
     if(skin)rgb+=vec3(.046,.011,.008)*max(0.,1.-abs(wrap*2.6));
     rgb+=vec3(.46,.72,1.)*edge*edge*(hand ? .081 : .106);
     rgb+=vec3(1.,.9,.74)*pow(gloss,skin?19.:30.)*(skin ? .051 : (hand ? .24 : (fabric ? .048 : .115)));
+    if(finish){
+     // Sky sheen rolls over rounded surfaces as the view model turns.
+     float sky=reflect(-viewDir,n).y;
+     rgb+=uv.x<.25 ? vec3(1.,.71,.39)*pow(gloss,12.)*.12
+      : vec3(.73,.86,1.)*(.052*smoothstep(-.05,.29,sky)+.085*edge*edge+.2*pow(gloss,60.));
+    }
     if(actor){
      float rim=max(0.,dot(n,normalize(vec3(.84,.64,.34))));
      rgb+=vec3(.98,.77,.50)*rim*rim*edge*.43;
@@ -489,6 +526,10 @@ function software(data,local,count){
      }
      if(flat){buf[j*4]=red;buf[j*4+1]=green;buf[j*4+2]=blue;continue}
      let z=1/iz,tx=((au*u+bu*v+cu*w)*z|0),ty=((av*u+bv*v+cv*w)*z|0),s=(ty*1024+tx)*4,h=1;
+     if(ty>=1024){
+      const f=sunRGBA[((ty-1024)*1024+(tx&255)*2)*4+(tx<256?1:2)]*1.12;
+      buf[j*4]=r*f;buf[j*4+1]=g*f;buf[j*4+2]=bl*f;continue
+     }
      if(scenery){
       const yWorld=eye[1]+z*(axisZ[1]+axisY[1]*(sh*.5-y)/f);
       const dx=(((a[5]*u+b[5]*v+c[5]*w)*z+yWorld*.83)*16+512)|0;

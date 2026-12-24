@@ -15,11 +15,13 @@ function fitBoard(){
  else{pixels=soft.createImageData(W,H);depth=new Float32Array(W*H)}
 }
 function initBoard(){
- // Preview materials are solid, so we don't need to bake the map textures.
+ // The studio uses solid colors plus the same wood and steel as the match.
  for(const ctx of [atlas,sunMap]){
   ctx.fillStyle='#fff';ctx.fillRect(0,0,1024,1024)
  }
- if(!gl){sunRGBA=atlasRGBA=atlas.getImageData(0,0,1024,1024).data}
+ const light=sunMap.getImageData(0,0,1024,1024);
+ weaponFinishes(light.data);sunMap.putImageData(light,0,0);
+ if(!gl){sunRGBA=light.data;atlasRGBA=atlas.getImageData(0,0,1024,1024).data}
  actor=new Batch();hand=new Batch();stationary=new Batch();
  if(gl){setupGL();gl.clearColor(228/255,219/255,214/255,1)}
  stationary.freeze()
@@ -70,7 +72,7 @@ function drawFrame(time){
 }
 function selectView(live){
  for(const id of ['art','artInfo'])ui(id).hidden=live;
- for(const id of ['scene','tools','controls'])ui(id).hidden=!live;
+ for(const id of ['scene','tools','controls','loadout'])ui(id).hidden=!live;
  ui('artTab').setAttribute('aria-pressed',String(!live));
  ui('modelTab').setAttribute('aria-pressed',String(live));
  cancelAnimationFrame(tickId);
@@ -98,17 +100,35 @@ function selectOperator(kite){
 }
 function syncURL(){
  const op=model.team?'kite':'slate';
- try{history.replaceState(null,'','?op='+op+(screen3d.hidden?'':'#model'))}catch{}
+ try{history.replaceState(null,'','?op='+op+'&weapon='+model.inv[0].id+(screen3d.hidden?'':'#model'))}catch{}
 }
 ui('slate').onclick=()=>{selectOperator(false);syncURL()};
 ui('kite').onclick=()=>{selectOperator(true);syncURL()};
 ui('artTab').onclick=()=>{selectView(false);syncURL()};
 ui('modelTab').onclick=()=>{selectView(true);syncURL()};
+function setPose(name){
+ poseName=name;poseStart=performance.now();
+ for(const b of ui('poses').children||[])b.setAttribute('aria-pressed',String(b.dataset.pose===name))
+}
 ui('poses').onclick=e=>{
- const next=e.target.dataset.pose;if(!next)return;
- poseName=next;poseStart=performance.now();
- for(const b of ui('poses').children)b.setAttribute('aria-pressed',String(b===e.target))
+ const next=e.target.dataset.pose;
+ if(next&&!e.target.disabled)setPose(next)
 };
+const loadout=ui('loadout');
+loadout.innerHTML=guns.map((g,id)=>'<option value="'+id+'">'+g.name+'</option>').join('');
+function setLoadout(id,changed){
+ if(!Number.isInteger(id)||!guns[id])id=0;
+ loadout.value=String(id);model.inv[0].id=id;
+ model.total=guns[id].reload;model.load=0;
+ ui('reloadPose').disabled=!model.total;
+ if(changed){
+  if(poseName==='stretch'||poseName==='idle'||(!model.total&&poseName==='reload'))setPose('ready');
+  else poseStart=performance.now();
+  if(targetScale>2.5)targetScale=1.45;
+  syncURL()
+ }
+}
+loadout.onchange=()=>setLoadout(Number(loadout.value),true);
 function magnify(d){targetScale=clamp(targetScale+d,1,4)}
 screen3d.ondblclick=()=>{targetScale=targetScale>2.5?1:4};
 ui('plus').onclick=()=>magnify(.25);
@@ -124,6 +144,7 @@ screen3d.onpointermove=e=>{
 screen3d.onlostpointercapture=()=>drag=null;
 screen3d.onwheel=e=>{e.preventDefault();magnify(-Math.sign(e.deltaY)*.15)};
 addEventListener('keydown',e=>{
+ if(e.target===loadout)return;
  if(e.key==='Escape'){ui('back').click();return}
  if(screen3d.hidden)return;
  if(e.key==='ArrowRight')angle-=.15;
@@ -134,6 +155,7 @@ addEventListener('keydown',e=>{
 });
 new ResizeObserver(fitBoard).observe(ui('board'));
 const options=new URLSearchParams(location.search);
+setLoadout(Number(options.get('weapon')),false);
 if(options.get('view')==='portrait'){
  scaleFactor=targetScale=4;
  poseName='idle';

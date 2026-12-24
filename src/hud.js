@@ -5,8 +5,8 @@ function drawHud(){
  c.save();c.scale(unit,unit);let w=W/unit,h=H/unit,x=w/2,y=h/2,u=watch,b=G.bomb;
  const yellow='#ffca40',white='#fffcef',ink='#0a121ed1';
  function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
- function text(s,x,y,sz=19,col=white,align='center',family='Barlow'){
-  c.font=sz+'px '+family+',sans-serif';c.textAlign=align;c.textBaseline='middle';c.fillStyle=col;c.shadowColor='#000c';c.shadowBlur=3;c.fillText(s,x,y);c.shadowBlur=0
+ function text(s,x,y,sz=19,col=white,align='center',family='Barlow',limit=Infinity){
+  c.font=sz+'px '+family+',sans-serif';c.textAlign=align;c.textBaseline='middle';c.fillStyle=col;c.shadowColor='#000c';c.shadowBlur=3;if(limit===Infinity)c.fillText(s,x,y);else c.fillText(s,x,y,limit);c.shadowBlur=0
  }
  function dot(x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,TAU);c.fill()}
  if(zoom){
@@ -67,7 +67,9 @@ function drawHud(){
   rect(39,h-54,22,6,yellow);rect(47,h-62,6,22,yellow);text(u.hp,74,h-53,36,u.hp<30?'#ff694d':white,'left');
   rect(140,h-69,1,37,'#ffffff40');c.fillStyle='#ace1fc';c.beginPath();c.moveTo(161,h-60);c.lineTo(179,h-60);c.lineTo(178,h-48);c.lineTo(170,h-41);c.lineTo(162,h-48);c.fill();
   text(u.armor,190,h-53,31,white,'left');rect(19,h-23,2.3*u.hp,3,yellow);
-  rect(w-245,h-82,226,62,ink);text(stats.name.toUpperCase(),w-225,h-52,25,yellow,'left');
+  const extra=stats.name.length>8?58:0;
+  rect(w-245-extra,h-82,226+extra,62,ink);
+  text(stats.name.toUpperCase(),w-225-extra,h-52,25,yellow,'left','Barlow',(gun.id===5?170:88)+extra);
   if(gun.id!==5){text(gun.rounds,w-96,h-53,37,gun.rounds<=4?'#ff6955':white,'right');text('/ '+gun.reserve,w-35,h-51,16,'#ced7dd','right','DM')}
   if(u.load>0||u.progress>0){
    text(u.load>0?'RELOADING':u.team?'PLANTING':'DEFUSING',x,y+59,17);rect(x-70,y+76,140,4,ink);rect(x-70,y+76,140*(u.progress||1-u.load/u.total),4,yellow)

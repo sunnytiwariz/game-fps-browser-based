@@ -8,20 +8,88 @@ const svg=p=>'<svg viewBox="0 0 24 24"><path d="'+p+'"/></svg>';
 $('full').innerHTML=svg("M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5");
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('full').title="Use F11 for full screen"}};
 function save(){
+ if(shotBus)shotBus.gain.value=settings.mute?0:settings.volume/100;
  $('audio').innerHTML=svg('M3 9v6h4l5 4V5L7 9z '+(settings.mute?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14'));
  $('mapname').textContent=maps[settings.map];
  $('summary').textContent=(settings.mode?'Elimination':'Defusal')+'  /  '+settings.size+'v'+settings.size;
  try{localStorage.breachline1=JSON.stringify(settings)}catch{}
 }
+// Decode once during the user gesture that starts play. The bank is embedded
+// so local file:// launches never have to fetch audio across origins.
+const recorded=[],voices=new Set(),pending=[];
+let shotBus;
+function loadShots(){
+ if(shotBus||typeof shotSamples==='undefined'||!ac.decodeAudioData)return;
+ shotBus=ac.createGain();
+ shotBus.gain.value=settings.mute?0:settings.volume/100;
+ if(ac.createDynamicsCompressor){
+  const comp=ac.createDynamicsCompressor();
+  comp.threshold.value=-7;comp.ratio.value=7;comp.knee.value=6;
+  comp.attack.value=.002;comp.release.value=.13;
+  shotBus.connect(comp);comp.connect(ac.destination)
+ }else shotBus.connect(ac.destination);
+ shotSamples.forEach((encoded,id)=>{
+  try{
+   const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+   const result=ac.decodeAudioData(bytes.buffer,buffer=>{
+    const wave=buffer.getChannelData(0);
+    // Different decoders leave different amounts of MP3 encoder delay.
+    let start=0;while(start<wave.length&&Math.abs(wave[start])<.022)start++;
+    recorded[id]={buffer,skip:Math.max(0,start/buffer.sampleRate-.002)};
+    const first=pending[id];pending[id]=null;
+    if(first&&ac.currentTime-first.at<.12&&!settings.mute)playClip(id,first.volume,first.pan)
+   },()=>{pending[id]=null});
+   result?.catch(()=>{})
+  }catch{}
+ })
+}
+function playClip(id,volume,pan,delay=0,rate=1,offset=0,duration){
+ const take=recorded[id];
+ if(!take){
+  if(shotBus&&!delay)pending[id]={at:ac.currentTime,volume,pan};
+  return
+ }
+ // Bound graph size during a full 5v5 firefight.
+ if(voices.size>=24){
+  const oldest=voices.values().next().value;
+  voices.delete(oldest);oldest.stop()
+ }
+ const src=ac.createBufferSource(),gain=ac.createGain();
+ src.buffer=take.buffer;src.playbackRate.value=rate;
+ gain.gain.value=volume;src.connect(gain);
+ if(pan&&ac.createStereoPanner){
+  const stereo=ac.createStereoPanner();stereo.pan.value=pan;
+  gain.connect(stereo);stereo.connect(shotBus)
+ }else gain.connect(shotBus);
+ src.onended=()=>voices.delete(src);voices.add(src);
+ const at=ac.currentTime+delay;
+ if(duration){
+  gain.gain.setValueAtTime(volume,at+duration*.76);
+  gain.gain.linearRampToValueAtTime(0,at+duration);
+  src.start(at,take.skip+offset,duration*rate)
+ }else src.start(at,take.skip+offset)
+}
 save();
 function audioInit(){
  try{
   if(!ac){ac=new AudioContext();noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);let a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}
-  if(ac.state==='suspended')ac.resume()
+  if(ac.state==='suspended')ac.resume();
+  loadShots()
  }catch{}
 }
-function sound(type,vol=1){
+function sound(type,vol=1,id=0,pan=0){
  if(!ac||settings.mute||settings.volume===0)return;
+ if(type==='fire'){
+  const rate=.983+Math.random()*.034;
+  playClip(id,vol,pan,0,rate);
+  if(id===3)playClip(5,vol*.36,pan,.138,.96);
+  if(id===2)playClip(5,vol*.22,pan,.235,.77);
+  return
+ }
+ if(recorded[5]&&type==='equip'){
+  playClip(5,vol*.24,0,0,1.14,0,.15);playClip(5,vol*.25,0,.17,.97,.17);return
+ }
+ if(recorded[5]&&type==='dry'){playClip(5,vol*.24,0,0,1.42,.17,.052);return}
  let now=ac.currentTime;
  function play(freq,to,len,gain,delay=0,n=false){
   let t=now+delay,g=ac.createGain(),osc=n?ac.createBufferSource():ac.createOscillator();
@@ -29,8 +97,8 @@ function sound(type,vol=1){
   else{osc.type='triangle';osc.frequency.setValueAtTime(freq,t);osc.frequency.exponentialRampToValueAtTime(to,t+len);osc.connect(g)}
   g.connect(ac.destination);g.gain.setValueAtTime(gain*settings.volume/100*vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+len);osc.start(t);osc.stop(t+len)
  }
- if(['shot','sniper','pistol','boom'].includes(type)){
-  let f=type==='sniper'?1.8:type==='pistol'?.68:type==='boom'?3.1:1;
+ if(type==='boom'){
+  const f=3.1;
   play(6500,115,.37*f,1.15,0,true);play(205/f,41,.22*f,.81);play(1700,170,.58*f,.23,.055,true);play(8400,900,.08,.14,.08,true)
  }else if(type==='step')play(600,75,.16,.56,0,true);
  else if(type==='hit'||type==='kill'){play(1260,380,.08,.19);if(type==='kill')play(690,1400,.22,.19,.06)}

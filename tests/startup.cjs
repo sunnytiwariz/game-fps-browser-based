@@ -31,7 +31,7 @@ const old=boot({legacy:true});
 assert(new URL(old.location.redirect).searchParams.has('refresh'));
 assert.equal(old.fields.play.disabled,true);
 assert.equal(boot({legacy:true,search:'?refresh=1'}).location.redirect,undefined);
-for(const missing of ['src/rig.js','src/kite.js','src/slate.js','src/models.js','src/hud.js','src/app.js']){
+for(const missing of ['src/rig.js','src/kite.js','src/slate.js','src/viewarms.js','src/models.js','src/hud.js','src/app.js']){
  const b=boot({missing});assert.equal(b.fields.play.textContent,'Retry loading');
  b.fields.play.onclick();assert(b.location.reloaded);assert.equal(b.hits.length,0)
 }

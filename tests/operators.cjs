@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const source = ['render','match','rig','kite','slate','models'].map(n =>
+const source = ['render','match','rig','kite','slate','viewarms','models'].map(n =>
  fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n');
 const doc={
  getElementById:()=>({getContext:()=>null}),

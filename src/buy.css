@@ -30,9 +30,10 @@
 .wheel [data-item]:focus-visible .wedge{stroke:white;stroke-width:3}
 .wheel [data-item]>*:not(.wedge){pointer-events:none}
 .wheel [aria-disabled=true]{cursor:default}
-.sil path{fill:#d5dddc}
-.short .sil path{fill:#95a0a6}
-.picked .sil path{fill:#fff5dc}
+.sil{filter:brightness(1.4) saturate(.96)}
+.short .sil{filter:grayscale(.7) brightness(1.1)}
+.picked .sil{filter:brightness(1.62) saturate(1.15)}
+.wheel [data-item="3"] .item{font-size:20px}
 .inspect,.inventory{background:#0a1218d9;border:1px solid var(--line)}
 .inspect{display:grid;grid-template-rows:4.4em 14em 1fr 4.8em;padding:1.6em 2em 2em;background:linear-gradient(110deg,#1b272ee8,#0b1319f5)}
 .inspectHead{justify-content:space-between}
@@ -41,7 +42,7 @@
 .inspectHead small{color:var(--gold)}
 #buyArt{display:grid;place-items:center;position:relative;background:radial-gradient(ellipse at center,#7e99a631,transparent 74%),radial-gradient(#a9c6cc26 .8px,transparent 1px) center / 1.03em 1.03em;margin:.75em 0}
 .profile{display:block;width:100%;height:auto;stroke:none}
-#buyArt .profile{width:96%;transform:rotate(-9deg);filter:drop-shadow(.2em .72em .45em #0007)}
+#buyArt .profile{width:96%;transform:rotate(-9deg);filter:drop-shadow(0 -.08em .06em #b3ccd52b) drop-shadow(.2em .72em .45em #0009)}
 #buyStats{display:grid;padding-bottom:1.3em}
 .metric,.vest{color:#d4dcdf;font:1.33em Inter,Arial}
 .metric span,#loadout span{float:right;font:1em DM,monospace;color:var(--paper)}
@@ -97,3 +98,7 @@
  .armFoot{padding-top:.45em}
  .armFoot span{gap:.5em}
 }
+
+/* Reserve space for the ammunition count on narrow inventory cards. */
+#loadout .long-name b{font-size:1.26em}
+#buyTitle.long-name{font-size:2.94em}
