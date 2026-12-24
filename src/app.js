@@ -28,7 +28,8 @@ function loadShots(){
   comp.attack.value=.002;comp.release.value=.13;
   shotBus.connect(comp);comp.connect(ac.destination)
  }else shotBus.connect(ac.destination);
- shotSamples.forEach((encoded,id)=>{
+ const clips=typeof sniperClose==='string'?shotSamples.concat(sniperClose):shotSamples;
+ clips.forEach((encoded,id)=>{
   try{
    const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
    const result=ac.decodeAudioData(bytes.buffer,buffer=>{
@@ -77,10 +78,19 @@ function audioInit(){
   loadShots()
  }catch{}
 }
-function sound(type,vol=1,id=0,pan=0){
+function sound(type,vol=1,id=0,pan=0,firstPerson=false){
  if(!ac||settings.mute||settings.volume===0)return;
  if(type==='fire'){
   const rate=.983+Math.random()*.034;
+  if(id===2&&firstPerson){
+   // The camera hears the direct sound. Leave the positional mix for other players.
+   playClip(recorded[6]?6:2,vol,0,0,rate);
+   // Separate lift, forward travel and latch accents follow the view animation.
+   playClip(5,vol*.31,.17,.26,.84,0,.178);
+   playClip(5,vol*.30,.21,.57,.91,.167,.122);
+   playClip(5,vol*.24,.16,.70,1.19,.178,.093);
+   return
+  }
   playClip(id,vol,pan,0,rate);
   if(id===3)playClip(5,vol*.36,pan,.138,.96);
   if(id===2)playClip(5,vol*.22,pan,.235,.77);

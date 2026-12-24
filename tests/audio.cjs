@@ -1,7 +1,7 @@
 // Exercise the actual Web Audio routing with a synchronous mock decoder.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const read=file=>fs.readFileSync(path.join(__dirname,'../src',file+'.js'),'utf8');
-const app=read('app'),bank=read('recordings');
+const app=read('app'),bank=read('recordings')+read('sniper');
 const code=app.slice(app.indexOf('const recorded='),app.indexOf("$('audio').onclick")).replace('save();','');
 const plays=[],pans=[];
 let decodes=0;
@@ -19,7 +19,7 @@ class AudioContext{
 }
 function test(){
  assert.equal(new Set(shotSamples).size,6);
- audioInit();audioInit();assert.equal(decoded(),6);
+ audioInit();audioInit();assert.equal(decoded(),7);
  for(let id=0;id<5;id++){
   const start=plays.length;
   sound('fire',.75,id,-.45);
@@ -27,6 +27,12 @@ function test(){
   assert.equal(pans.at(-1).value,-.45);
   if(id===2||id===3){assert.equal(plays[start+1][0],5);assert(plays[start+1][1]>2)}
  }
+ sound('fire',1,2,0,true);
+ assert.deepEqual(plays.slice(-4).map(p=>p[0]),[6,5,5,5]);
+ assert.deepEqual(plays.slice(-4).map(p=>p[1]),[2,2.26,2.57,2.7]);
+ const close=recorded[6];recorded[6]=null;
+ sound('fire',1,2,0,true);assert.equal(plays.at(-4)[0],2);
+ recorded[6]=close;
  const n=plays.length;
  settings.mute=true;sound('fire');settings.mute=false;settings.volume=0;sound('fire');
  assert.equal(plays.length,n);

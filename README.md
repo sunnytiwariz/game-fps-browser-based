@@ -1,6 +1,6 @@
 # Breachline
 
-[**Play Breachline in your browser**](https://sunnytiwariz.github.io/game-fps-browser-based/?v=20261224-1) · [Slate](https://sunnytiwariz.github.io/game-fps-browser-based/operators.html?op=slate&view=portrait&v=20261224-1#model) · [Kite](https://sunnytiwariz.github.io/game-fps-browser-based/operators.html?op=kite&view=portrait&v=20261224-1#model)
+[**Play Breachline in your browser**](https://sunnytiwariz.github.io/game-fps-browser-based/?v=20261224-2) · [Slate](https://sunnytiwariz.github.io/game-fps-browser-based/operators.html?op=slate&view=portrait&v=20261224-2#model) · [Kite](https://sunnytiwariz.github.io/game-fps-browser-based/operators.html?op=kite&view=portrait&v=20261224-2#model)
 
 
 A first-person tactical game for one player and local bots. Everything runs in the browser. No build process, tracking, paid items, or external asset servers.
@@ -60,6 +60,8 @@ The five gunshots come from Ben Jaszczak’s [Free Firearms SFX Library](https:/
 Mechanical clicks and action sounds use SpringySpringo’s [Gun reload sounds](https://opengameart.org/content/gun-reload-sounds), CC0 airsoft foley (`shotguncock_0.wav`). The combat knife retains its swish. Bot shots follow the listener’s heading and distance.
 
 The trimmed and leveled MP3 clips are bundled in `src/recordings.js` for offline play. To rebuild the bank, put the six original WAV files in one directory and run `python3 tools/pack-shots.py /path/to/directory` with FFmpeg installed.
+
+The AWP uses a separate first-person mix. It filters low-frequency rumble from the Tikka recording, layers a short Model 12 transient, and adds stereo outdoor reflections. Other players keep the directional field recording. The action clicks are edited from the same CC0 mechanical foley. Run `python3 tools/mix-sniper.py` after packing the shots to rebuild `src/sniper.js` (NumPy, SciPy and FFmpeg).
 
 ## Project layout
 

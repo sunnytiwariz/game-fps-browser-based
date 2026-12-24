@@ -115,7 +115,7 @@ function fire(u){
  if(u.slot!==2)w.rounds--;u.cool=g.delay;u.flash=.065;
  const distance=dis(watch,u),loudness=u===watch?1:clamp(5/(1+distance),.07,.58);
  const pan=distance?clamp(((u.x-watch.x)*cos(watch.yaw)-(u.z-watch.z)*sin(watch.yaw))/distance,-.88,.88):0;
- sound(w.id===5?'knife':'fire',loudness,w.id,pan);
+ sound(w.id===5?'knife':'fire',loudness,w.id,pan,u===watch);
  let spread=g.spread+u.recoil*.004;
  if(self){spread+=(u.moving?.014:0)+(!u.grounded?.035:0);if(u.duck>.7)spread*=.62;if(w.id===2&&!zoom)spread+=.053}
  else spread+=[.091,.054,.025][settings.difficulty]*(u.team===P.team?1.1:1);

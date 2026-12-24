@@ -10,8 +10,26 @@ function drawHud(){
  }
  function dot(x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,TAU);c.fill()}
  if(zoom){
-  c.fillStyle='#000';c.beginPath();c.rect(0,0,w,h);c.arc(x,y,h*.46,0,TAU);c.fill('evenodd');
-  rect(0,y,w,1.3,'black');rect(x,0,1.3,h,'black');dot(x,y,2,'#d22')
+  const radius=min(h,w)*.46;
+  c.save();
+  c.translate(x,y);
+  c.fillStyle='#070b10';c.beginPath();c.rect(-x,-y,w,h);c.arc(0,0,radius,0,TAU);c.fill('evenodd');
+  const lens=c.createRadialGradient(0,0,radius*.68,0,0,radius);
+  lens.addColorStop(0,'#03132500');lens.addColorStop(.81,'#0b1b333d');lens.addColorStop(1,'#00040bde');
+  dot(0,0,radius,lens);
+  const rim=(r,col,l)=>{c.beginPath();c.arc(0,0,r,0,TAU);c.lineWidth=l;c.strokeStyle=col;c.stroke()};
+  rim(radius+3,'#354051',2);rim(radius+6,'#151c27',3);
+  const wire='#081018e8';
+  for(let i=0;i<4;i++){
+   c.rotate(Math.PI*.5);
+   rect(-.62,3,1.24,radius-3,wire);
+   if(i!==1)rect(-2.4,radius*.57,4.8,radius*.43,wire);
+   for(let j=1;j<=5;j++){
+    const tick=j%2?2.5:5;
+    rect(-tick,radius*.085*j,2*tick,1.3,wire)
+   }
+  }
+  dot(0,0,2.15,'#231410');dot(0,0,1.35,'#ff643a');c.restore()
  }
  if(hurt>0){
   let v=c.createRadialGradient(x,y,h*.24,x,y,h*.82);v.addColorStop(0,'#f4201000');v.addColorStop(1,'rgba(223,32,8,'+hurt*2.4+')');rect(0,0,w,h,v);

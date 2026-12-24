@@ -6,18 +6,38 @@ function drawOtherHands(){
  const pose=poseFor(u),gait=(u===P?u.gait:pose.gait)||0,side=(u===P?u.strafe:pose.cant)||0;
  const phase=u===P?sway*1.36:pose.stride,bob=sin(phase)*gait,heave=cos(phase*2)*gait;
  const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
- const progress=u.load>0&&u.total?1-u.load/u.total:0,load=sin(progress*Math.PI);
- const pull=ease((progress-.12)*4)*ease((.79-progress)*4);
- const reach=ease(progress*6)*ease((.98-progress)*5);
+ // A reload immediately after a shot keeps its normal gameplay duration.
+ // Let the bolt hand settle first and catch up before the seating cue.
+ const elapsed=u.total-u.load;
+ const wait=scope&&u.load>0?clamp(.94-(guns[2].delay-u.cool-elapsed),0,.94):0;
+ const progress=u.load>0&&u.total?(elapsed<u.total*.68?
+  .68*max(0,elapsed-wait)/(u.total*.68-wait):elapsed/u.total):0;
+ const windowed=(t,a,b,c,d)=>ease((t-a)/(b-a))*ease((d-t)/(d-c));
+ const load=scope?windowed(progress,0,.24,.72,1):sin(progress*Math.PI);
+ const pull=scope?windowed(progress,.205,.422,.467,.68):ease((progress-.12)*4)*ease((.79-progress)*4);
+ // Carry the outgoing magazine past the lower frame edge and bring its
+ // replacement back along a slightly different arc.
+ const carry=scope?windowed(progress,.32,.427,.465,.559):0;
+ const sweep=scope?-.046*sin((progress-.445)*12)*carry:0;
+ const reach=scope?windowed(progress,.02,.19,.715,.955):ease(progress*6)*ease((.98-progress)*5);
  const kick=clamp(u.flash/.065,0,1),shove=kick*kick,draw=ease(u.draw/.2);
  const land=u.land||0,advance=gait*pose.moveZ,brace=(u.duck||0)*.011;
  const cycle=u.draw>0?0:sin(Math.PI*clamp((.65-u.cool)*2.34,0,1));
- const bolt=u.draw>0?0:sin(Math.PI*clamp((1.13-u.cool)*1.38,0,1));
+ // Local action phase follows the game clock, so a frame hitch doesn't
+ // speed up the recovery or leave the hand off the grip on weapon switch.
+ const age=scope&&u.draw<=0?guns[2].delay-u.cool:2;
+ const kickback=scope?windowed(age,-.024,.043,.059,.255):0;
+ const rebound=scope?windowed(age,.147,.25,.27,.395):0;
+ const handle=scope?windowed(age,.112,.26,.712,.92):0;
+ const lift=scope?windowed(age,.244,.331,.604,.71):0;
+ const bolt=scope?windowed(age,.313,.441,.496,.623):0;
+ const bank=scope?windowed(age,.075,.295,.59,1.015):0;
+ const seat=scope?windowed(progress,.625,.682,.691,.761):0;
  const slash=knife&&!(u.draw>0)?sin(Math.PI*clamp((.4-u.cool)/.32,0,1)):0;
- const x=(pistol?.164:knife?.218:scope?.225:.208)-brace+.008*bob+pose.ax-.009*side+.08*draw-.043*load-.26*slash;
- const y=(pistol?-.158:knife?-.145:scope?-.229:-.186)+brace-.004*heave-.008*advance+kick*.014+.072*load-.32*draw-(u.progress>0?.45:0)+.002*sin(G.clock*2.3)+pose.ay-.032*land-.002*clamp(u.vy||0,-7,7)+.11*slash;
- const z=(pistol?.294:knife?.43:scope?.285:.266)-advance*.019-(pump||scope?.08:.045)*shove+.12*load+.06*draw+.16*slash;
- const aim=(knife?-.33:pistol?-.139:scope?-.149:-.175)-.36*load+.76*pose.ax-side*.018+.22*draw-.81*slash;
+ const x=(pistol?.164:knife?.218:scope?.22:.208)-brace+.008*bob+pose.ax-.009*side+.08*draw-.043*load-.26*slash-.085*bank+.008*kickback;
+ const y=(pistol?-.158:knife?-.145:scope?-.228:-.186)+brace-.004*heave-.008*advance+(scope?.009*kickback-.02*bank+.012*seat:kick*.014)+.072*load-.32*draw-(u.progress>0?.45:0)+.002*sin(G.clock*2.3)+pose.ay-.032*land-.002*clamp(u.vy||0,-7,7)+.11*slash;
+ const z=(pistol?.294:knife?.43:scope?.285:.266)-advance*.019+(scope?-.066*kickback+.011*rebound+.045*bank-.017*bolt:pump?-.08*shove:-.045*shove)+.12*load+.06*draw+.16*slash;
+ const aim=(knife?-.33:pistol?-.139:scope?-.17:-.175)-.36*load+.76*pose.ax-side*.018+.22*draw-.81*slash+.052*bank+.019*kickback;
  m.locate(x,y,z,aim);
  const dark=0x161c22,ink=0x0d1218,gun=0x303842,steel=0x4d5762,silver=0x89929a;
  const wood=0x7c4227,olive=0x6a704e,black=0x222831;
@@ -88,13 +108,51 @@ function drawOtherHands(){
   }
  }
  function grip(Z){
+  if(scope){
+   // The fingers curl around the animated handle, then return with the
+   // wrist. Keep the forearm connected even when the model rolls sideways.
+   const t=handle,arc=4*t*(1-t);
+   const X=.022+.117*t+.05*arc,Y=-.103+.1*t+.044*lift,Z0=Z+.025*t-.086*bolt;
+   const wrist=[X+.01+.046*t,Y-.038,Z0-.049];
+   arm([.153+.067*t,-.269+.094*t,-.042],wrist,.083,.051);
+   const palm=[X,Y,Z0+.016];
+   rod(wrist,palm,.049,glove,10,.045);
+   // Soft folds along the outside of the wrist bridge the gauntlet seam.
+   rod([wrist[0],wrist[1]-.02,wrist[2]-.005],palm,.045,glove,10,.041);
+   rod([wrist[0]-.013,wrist[1]+.012,wrist[2]+.006],
+       [X+.014,Y+.008,Z0-.008],.042,glove,10,.04);
+   for(let i=0;i<4;i++){
+    const d=i*.022;
+    const base=[X+.01,Y+.023-d*(1-t),Z0+.03-d*t];
+    const knuckle=[X-.022,Y+.023+.008*t-d*(1-t),Z0+.041-d*t];
+    rod(base,knuckle,.014,glove,6,.013);
+    rod(knuckle,[X-.046+.014*t,knuckle[1]-.021*t,knuckle[2]-.018],.013,kite?skin:cuff,6,.011)
+   }
+   if(t>0){
+    // Raised knuckle pads, webbing and the small contrast stitch line.
+    for(let k=0;k<4;k++){
+     const p=Z0+.033-k*.021;
+     const y=Y+.036-(k===3?.006:0);
+     rod([X-.018,y,p],[X+.013,y,p-.007],.010*t,cuff,7,.012*t);
+     rod([X-.011,y+.008*t,p],[X+.008,y+.008*t,p-.006],.005*t,glove,6)
+    }
+    rod([X+.018,Y+.037,Z0+.012],[X+.051,Y+.003,Z0-.054],.007*t,cuff,7);
+    rod([X+.003,Y+.031,Z0-.029],[X+.028,Y+.003,Z0-.063],.007*t,cuff,7);
+    if(!low)for(let i=0;i<5;i++){
+     const p=[X+.011+.005*i,Y+.028-.005*i,Z0-.031-.007*i];
+     rod(p,[p[0]+.003,p[1]-.003,p[2]-.004],.0016*t,kite?0xb2a279:0xa2a9af,4)
+    }
+   }
+   rod([X-.013,Y-.013,Z0-.036],[X-.055+.026*t,Y+.023-.05*t,Z0+.011],.019,cuff,7,.015);
+   return
+  }
   arm([.112,-.299,-.082],[.017,-.122,Z-.045],.083,.057);
   rod([.016,-.126,Z-.066],[.012,-.076,Z+.012],.065,glove,8,.055);
   for(let i=0;i<3;i++)rod([-.01,-.101-.027*i,Z+.04],[-.044,-.092-.027*i,Z+.018],.015,glove,6);
   rod([-.031,-.086,Z-.029],[-.045,-.056,Z+.047],.019,cuff,7,.016)
  }
  function magazine(Z,width,depth,length,curve){
-  const drop=pull*length,base=Z-.035*pull;
+  const drop=pull*length+.242*carry,base=Z-.035*pull+sweep;
   for(let i=0;i<4;i++){
    const y=-.038-drop-length*(i+.5)/4;
    const z=base+curve*((i+.5)/4)**2;
@@ -133,43 +191,127 @@ function drawOtherHands(){
   if(!low)for(let j=0;j<6;j++)block(-.043,.028,.173+j*.013,.003,.004,.005,0xb6b5af);
   support(-.087-.028*reach-.221*pull,.464-.14*reach)
  }else if(scope){
-  // Olive synthetic stock with a recessed thumb opening and a flared optic.
+  // Bake the rigid parts in local space once per detail tier.
   muzzle=1.06;bore=.013;
+  const Y=.122,cut=m.used,origin=m.trans;
+  const meshes=drawOtherHands.scopeMeshes||(drawOtherHands.scopeMeshes=[]);
+  let mesh=meshes[+low];
+  if(!mesh){
+   m.trans=null;
+   const anodized=0x24282c,edge=0x727675,brass=0xc79a56,stock=0x656944;
+   // Moulded stock, raised cheek piece and asymmetric side insets.
+   body([[-.1,-.04,.06,.074,.029],[.063,-.031,.062,.061,.023],[.126,-.016,.05,.041,.017],[.203,-.022,.049,.031,.012]],stock);
+   body([[-.092,.026,.058,.039,.021],[.027,.019,.056,.04,.024],[.081,.016,.054,.037,.02],[.097,.013,.048,.029,.012]],0x30342e);
+   body([[-.05,-.114,.046,.029,.012],[.077,-.116,.044,.021,.012],[.205,-.146,.047,.024,.009]],stock);
+   body([[.145,-.061,.048,.092,.012],[.211,-.058,.054,.099,.017],[.253,-.044,.055,.048,.011],[.446,-.038,.057,.054,.012],[.763,-.029,.046,.032,.009],[.785,-.026,.041,.026,.006]],stock);
+   body([[.219,-.035,.056,.028,.01],[.451,-.036,.059,.026,.007],[.748,-.028,.048,.017,.008]],0x52583b);
+   body([[.132,.009,.039,.035,.013],[.176,.014,.045,.045,.022],[.446,.014,.045,.044,.018],[.569,.016,.034,.032,.014]],anodized);
+   tube(.013,[[.534,.036],[.672,.031,gun],[.94,.023,black],[.949,.026,steel],[.954,.033,black],[.965,.034,gun],[1.054,.034,anodized],[1.06,.031,steel]]);
+   for(let j=0;j<3;j++)block(-.031,.014,.982+j*.027,.009,.022,.014,ink);
+   for(const q of [.175,.255,.426,.64,.721]){
+    const x=q<.2?-.056:q<.45?-.062:q<.7?-.055:-.052;
+    rod([x+.007,-.03,q],[x,-.03,q],.012,ink,10);
+    stud(x-.001,-.03,q,.008)
+   }
+   for(let i=0;i<6;i++)block(-.056+i*.0015,-.012,.495+i*.032,.006,.011,.021,0x22271a);
+   block(-.045,.018,.329,.003,.026,.151,ink);
+   block(-.047,.009,.324,.002,.005,.134,edge);
+   if(!low){
+    for(let i=0;i<11;i++)block(-.059,-.025,.289+i*.007,.003,i%3?.007:.011,.003,0xbbb897);
+    block(-.052,.002,.22,.013,.012,.041,anodized);
+    block(-.059,.002,.225,.002,.006,.012,0xc95737)
+   }
+   // Scope rail and split mounting bands.
+   body([[.187,.058,.033,.009,.005],[.462,.058,.033,.009,.005]],dark);
+   if(!low)for(let j=0;j<12;j++)block(0,.068,.201+j*.022,.071,.006,.013,gun);
+   for(let j of [.262,.436]){
+    body([[j-.023,.078,.041,.022,.009],[j+.023,.078,.041,.022,.009]],dark);
+    ring(Y,j-.02,.049,.036,.04,anodized);
+    block(-.047,Y,j,.009,.012,.042,steel);
+    stud(-.041,.076,j,.01);
+    if(!low)for(let dz of [-.011,.011])stud(-.054,Y,j+dz,.005)
+   }
+   // Tapered sunshade, dark hardcoat, a thin warm witness line.
+   const n=low?14:32;
+   tube(Y,[[.165,.056],[.175,.056,dark],[.224,.036,anodized],[.469,.036,black],[.491,.042,gun],[.579,.076,gun],[.596,.078,anodized],[.601,.078,brass],[.605,.078,dark],[.655,.078,anodized],[.66,.079,steel],[.672,.077,black],[.672,0,ink]],17,n);
+   tube(Y,[[.116,.046],[.102,.048,ink],[.1,.05,gun],[.1,.06,dark],[.102,.062,edge],[.106,.063,anodized],[.117,.063,black],[.119,.061,steel],[.123,.06,dark],[.169,.06,anodized],[.172,.057,steel]],17,n);
+   if(!low){
+    // Interrupted rubber ribs around the eyepiece.
+    for(let j=0;j<40;j++){
+     const p=(k,z,r)=>[r*sin(k*TAU/40),Y+r*cos(k*TAU/40),z];
+     for(const [a,b,r,s,c] of [[0,.13,.059,.062,steel],[.13,.72,.062,.062,0x1e2225],[.72,.85,.062,.059,ink]]){
+      m.quad(p(j+a,.126,r),p(j+a,.164,r),p(j+b,.164,s),p(j+b,.126,s),c,17)
+     }
+    }
+    for(let j=0;j<32;j++){
+     const p=(k,r)=>[r*sin(k*TAU/32),Y+r*cos(k*TAU/32),.0998];
+     m.quad(p(j,.054),p(j+.14,.054),p(j+.14,j%4?.056:.058),p(j,j%4?.056:.058),j===0?brass:0x888985)
+    }
+   }
+   // Twin milled adjustment caps. Use one revolved profile for both axes.
+   for(const sideDial of [0,1]){
+    const steps=low?14:36;
+    const p=(i,t,r)=>{
+     const a=i*TAU/steps;
+     return sideDial?[-t,Y+r*cos(a),.349+r*sin(a)]:[r*cos(a),Y+t,.349+r*sin(a)]
+    };
+    const rows=[[.012,.038],[.048,.038,anodized],[.049,.04,steel],[.054,.04,dark],[.055,.036,ink],[.072,.036,gun],[.073,.042,edge],[.089,.042,dark],[.092,.039,steel],[.092,.032,anodized],[.091,.03,ink],[.091,0,black]];
+    for(let j=0;j<steps;j++){
+     for(let k=1;k<rows.length;k++){
+      const [t,r]=rows[k-1],[u,v,c]=rows[k];
+      m.quad(p(j,t,r),p(j+1,t,r),p(j+1,u,v),p(j,u,v),k===7&&j%2?gun:c,17)
+     }
+     const h=j%3?.064:.058;
+     m.quad(p(j,h,.0366),p(j+.23,h,.0366),p(j+.23,.07,.0366),p(j,.07,.0366),j%9?0xbab9ad:brass)
+    }
+   }
+   rod([-.092,Y,.349],[-.094,Y,.349],.017,gun,12);
+   rod([-.094,Y,.349],[-.095,Y,.349],.009,ink,6);
+   mesh=meshes[+low]=m.data.slice(cut,m.used);
+   m.trans=origin
+  }else{
+   if(cut+mesh.length>m.data.length){
+    const next=new Float32Array((cut+mesh.length)*2);next.set(m.data);m.data=next
+   }
+   m.data.set(mesh,cut);m.used=cut+mesh.length
+  }
+  const v=m.data;
+  for(let i=cut;i<m.used;i+=8){
+   const X=v[i],Z=v[i+2];
+   v[i]=origin[0]+X*origin[3]+Z*origin[4];v[i+1]+=origin[1];v[i+2]=origin[2]+Z*origin[3]-X*origin[4]
+  }
+  // Recessed coated glass. Interpolate a sky reflection and amber horizon
+  // across the lens, shifting the reflection as the player turns.
+  const count=low?16:32;
+  const reflect=.31+pose.ax*6+.19*load-.08*kick;
+  const glass=(i,r)=>[r*sin(i*TAU/count),Y+r*cos(i*TAU/count),.106+r*.14];
+  let prev=0;
+  for(const radius of [.019,.034,.042,.047]){
+   for(let i=0;i<count;i++){
+    m.quad(glass(i,prev),glass(i,radius),glass(i+1,radius),glass(i+1,prev),0xffffff);
+    const a=m.data;
+    for(let j=m.used-48;j<m.used;j+=8){
+     const dx=a[j]-x,dz=a[j+2]-z;
+     const X=(dx*origin[3]-dz*origin[4])/.047,H=(a[j+1]-y-Y)/.047;
+     const sky=max(0,H+reflect*X),glow=max(0,-H-.37*X-.44),edge=max(0,1-abs(X*X+H*H-.78)*5);
+     a[j+3]=.019+.12*sky+.21*glow+.03*edge;
+     a[j+4]=.038+.32*sky+.16*glow+.08*edge;
+     a[j+5]=.071+.46*sky+.28*glow+.12*edge
+    }
+   }
+   prev=radius
+  }
+  for(let j=0;j<7;j++){
+   const a=reflect-.99+j*.21,b=a+.21;
+   const glint=(t,r)=>[sin(t)*r,Y+cos(t)*r,.108];
+   m.quad(glint(a,.039),glint(b,.039),glint(b,.039-.003*sin((j+1)*Math.PI/7)),glint(a,.039-.003*sin(j*Math.PI/7)),0x8ed3e7)
+  }
   grip(.195);
-  body([[-.092,-.035,.06,.074,.028],[.022,-.019,.063,.065,.022],[.119,-.016,.055,.04,.012],[.204,-.026,.05,.032,.014]],olive,0);
-  body([[-.054,.021,.057,.034,.018],[.057,.016,.059,.035,.018],[.119,.004,.045,.02,.01]],0x424835,0);
-  body([[-.05,-.114,.046,.029,.012],[.077,-.116,.044,.021,.012],[.205,-.146,.047,.024,.009]],olive,0);
-  body([[.146,-.048,.048,.105,.018],[.213,-.05,.054,.105,.025],[.255,-.039,.051,.039,.012],[.447,-.033,.056,.053,.018],[.781,-.02,.045,.032,.009]],olive,0);
-  body([[.149,.011,.048,.042,.019],[.437,.011,.048,.042,.016],[.574,.012,.036,.031,.013]],gun);
-  tube(.013,[[.534,.036],[.669,.032,gun],[.949,.024,black],[.97,.034,steel],[muzzle,.034,gun]]);
-  for(let j=0;j<3;j++)block(-.031,.014,.982+j*.027,.009,.022,.014,ink);
-  for(const q of [.245,.408,.671])stud(-.056,-.033,q,.009);
-  for(let i=0;i<6;i++)block(-.05,-.007,.496+i*.042,.005,.016,.025,0x282d22);
   magazine(.363,.084,.126,.134,.009);
-  for(let j of [.241,.418]){
-   block(0,.068,j,.079,.041,.06,dark);
-   ring(.122,j-.026,.052,.039,.049,black);
-   stud(-.046,.069,j,.009)
-  }
-  const Y=.122;
-  tube(Y,[[.127,.055],[.179,.055,dark],[.216,.04,gun],[.461,.04,black],[.569,.078,gun],[.65,.078,dark],[.665,.08,steel],[.672,.077,black],[.672,0,ink]],17,low?12:24);
-  tube(Y,[[.107,.047],[.107,.06,black],[.114,.062,steel],[.167,.062,gun],[.177,.058,black],[.179,.055,steel]],17,low?14:26);
-  for(let j of [.124,.14,.156])tube(Y,[[j,.063],[j+.007,.063,dark]],17,low?12:22);
-  // Curved glass with a dark central pupil and skylight reflections.
-  tube(Y,[[.12,0],[.118,.022,0x0c1820],[.116,.041,0x162e3e],[.112,.046,0x284f60],[.107,.049,ink]],0,low?14:24);
-  m.quad([-.036,.14,.11],[-.021,.153,.11],[.006,.162,.11],[.026,.152,.11],0x4a7a87);
-  m.tri([-.032,.147,.108],[-.014,.154,.108],[-.029,.146,.108],0xa0c6cf);
-  rod([0,Y,.34],[0,.198,.34],.036,black,16);
-  rod([0,.185,.34],[0,.213,.34],.042,gun,16);
-  rod([0,Y,.339],[-.089,Y,.339],.033,black,12);
-  rod([-.064,Y,.339],[-.09,Y,.339],.038,gun,16);
-  rod([-.09,Y,.339],[-.091,Y,.339],.026,dark,12);
-  if(!low)for(let j=0;j<13;j++){
-   const a=j*TAU/13;block(.04*sin(a),.194,.34+.04*cos(a),.003,j%3?.007:.013,.003,0xdacdb3)
-  }
-  rod([.023,.017,.245-bolt*.086],[.105,.003+.044*bolt,.22-bolt*.086],.013,steel);
-  rod([.095,.003+.044*bolt,.22-bolt*.086],[.137,.003+.044*bolt,.22-bolt*.086],.031,dark,10);
-  support(-.097-.016*reach-.134*pull,.516-.18*reach)
+  const tip=[.137,.003+.044*lift,.22-bolt*.086];
+  rod([.023,.017,.245-bolt*.086],[.105,tip[1],tip[2]],.013,steel);
+  rod([.095,tip[1],tip[2]],tip,.031,dark,10);
+  support(-.097-.016*reach-.134*pull-.242*carry,.516-.18*reach-.035*pull+sweep)
  }else if(pump){
   muzzle=.975;bore=.022;
   const shift=.117*cycle;
@@ -264,8 +406,8 @@ function drawOtherHands(){
   }
   rod([0,bore,muzzle],[0,bore,muzzle+.26*kick],.047,0xfff5bd,5,.001)
  }
- const roll=.041*side-.026*bob-.54*load+.35*draw+pose.ax*1.8-.32*slash;
- const tilt=(pistol?.148:pump?.105:.068)*shove-.28*draw-.025*land+.009*heave+.012*advance;
+ const roll=.041*side-.026*bob-.54*load+.35*draw+pose.ax*1.8-.32*slash+.36*bank+.033*lift-.034*kickback;
+ const tilt=(scope?.113*kickback-.026*rebound+.025*bolt-.054*bank+.022*seat:(pistol?.148:pump?.105:.068)*shove)-.28*draw-.025*land+.009*heave+.012*advance;
  if(abs(roll)+abs(tilt)>.001){
   const c=cos(roll),s=sin(roll),t=cos(tilt),f=sin(tilt),v=m.data;
   for(let j=0;j<m.used;j+=8){
